@@ -45,11 +45,11 @@ describe("v206 学员按机构移除守卫", () => {
     need(coach, "deletedAt: users.deletedAt, role: users.role, orgId: users.orgId, phone: users.phone", "目标字段完整");
   });
 
-  it("前端：按钮改「移出机构」+ 多机构成功提示", () => {
-    need(btn, "移出机构", "按钮文案");
-    need(btn, "res.removedOrgOnly", "成功回调区分移出范围");
+  it("前端：删除按钮 + 多机构成功提示", () => {
+    need(btn, '{compact ? <Trash2 size={15} /> : "删除"}', "按钮文案");
+    need(btn, "res.removedOrgOnly", "成功回调区分删除范围");
     need(btn, "该账号还在：", "多机构提示");
-    need(btn, "确认移出", "确认按钮");
+    need(btn, "确认删除", "确认按钮");
   });
 
   it("BUILD_TAG 已递增到 v206", () => {
