@@ -87,6 +87,6 @@ describe("v289 家长 DISC 双人对照读本", () => {
   });
 
   it("版本号已升到 v289", () => {
-    expect(router).toContain('const BUILD_TAG = "v300-2026-12-05"');
+    expect(router).toContain('const BUILD_TAG = "v301-2026-12-05"');
   });
 });

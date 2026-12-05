@@ -270,7 +270,7 @@ export default function StudentsTab({
                 )}
                 {/* V53：管理员可重置任意学员登录密码（默认 123456） */}
                 <ResetPasswordButton userId={s.userId} name={s.name} />
-                {/* v96：删除学员（移入回收站，保留 2 个月可恢复） */}
+                {/* v96：删除学员（移入回收站，保留 1 个月可恢复） */}
                 <DeleteStudentButton userId={s.userId} name={s.name} />
                 <button
                   onClick={() => openDetail(s.userId)}

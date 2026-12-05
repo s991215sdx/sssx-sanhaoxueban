@@ -315,7 +315,7 @@ export async function initDb(maxAttempts = 5) {
       initStatus.readyAt = Date.now();
       initStatus.lastError = null;
       console.log("[initDb] database ready");
-      /* v96：启动时清扫一次回收站——已删超 2 个月未恢复的学员物理清除（惰性，失败不阻塞启动） */
+      /* v96：启动时清扫一次回收站——已删超 1 个月未恢复的学员物理清除（惰性，失败不阻塞启动） */
       try {
         const { getDb } = await import("./queries/connection");
         const { purgeExpiredStudents } = await import("./recycle");
