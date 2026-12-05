@@ -8,7 +8,7 @@ import { ACADEMIC_SUBJECTS, type AcademicsData } from "@contracts/academics";
 import { sanitizeModules } from "@contracts/studentModules";
 import { normalizeAssessKinds } from "@contracts/invite";
 import { getStudentDetail, listStudents } from "./studentDetail";
-import { isMyStudent, listInviteeStudentIds } from "./tutorAccess";
+import { isMyStudent, listInviteeStudentIds, listPlatformGrantedStudentIds } from "./tutorAccess";
 import { sameOrg, canAccessUser } from "./tenant";
 import { tryChat } from "./ai";
 import { THREE_TIER_PLANS } from "@/data/training/threeTierPlans";
@@ -19,11 +19,11 @@ import { METHOD_BY_ID } from "@/data/training/methods";
 export const coachRouter = createRouter({
   /** 我名下的学员列表。管理员（兼伴学师）看本机构全部学员，可给每个学员做陪跑问诊。 */
   myStudents: tutorQuery.query(async ({ ctx }) => {
-    /* 每个机构身份只看当前机构，伴学师再按当前 users.id 的名下关系过滤。
-       同手机号的其他机构账号有不同 users.id，不能共享学员缓存或分配关系。 */
     const db = getDb();
-    const all = await listStudents(db, ctx.user.orgId);
-    if (ctx.user.role === "admin") return all;
+    if (ctx.user.role === "admin") return listStudents(db, ctx.user.orgId);
+    /* 本机构关系保持原口径；仅把平台超管明确授权的跨机构学员并入当前身份名下。 */
+    const platformGranted = await listPlatformGrantedStudentIds(db, ctx.user.id);
+    const all = await listStudents(db, ctx.user.orgId, undefined, { additionalUserIds: platformGranted });
     // V56：名下 = 主管伴学师 / 多对多分配；v297：也包括经自己的码注册的学员。
     const invitees = await listInviteeStudentIds(db, ctx.user.id);
     return all
@@ -43,7 +43,9 @@ export const coachRouter = createRouter({
       } else if (!(await canAccessUser(db, ctx.user, input.userId))) {
         throw new Error("这位同学不在你的机构内");
       }
-      return getStudentDetail(db, input.userId, ctx.user.orgId, { userId: ctx.user.id, role: ctx.user.role });
+      /* 平台超管授权的跨机构分配已通过上面的关系校验，此处不能再用本机构范围二次拦截。 */
+      const same = await sameOrg(db, ctx.user, input.userId);
+      return getStudentDetail(db, input.userId, same ? ctx.user.orgId : null, { userId: ctx.user.id, role: ctx.user.role });
     }),
 
   /** 伴学师代学员填写成绩与目标（校验规则与学生端 profileRouter.saveAcademics 一致）。 */

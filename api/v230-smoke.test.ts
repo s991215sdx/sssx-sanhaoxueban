@@ -20,15 +20,15 @@ describe("v256 多身份租户边界", () => {
     need(t, "return sameOrg(db, me, targetUserId)", "管理员机构校验");
   });
 
-  it("isMyStudent：先检查机构边界，再检查分配关系", () => {
+  it("isMyStudent：同机构按当前身份关系，跨机构需平台超管明确授权", () => {
     const t = read("api/tutorAccess.ts");
-    need(t, "旧跨机构关系不能越权", "v256 边界注释");
-    need(t, "student.orgId !== tutor.orgId", "异机构拒绝");
+    need(t, "跨机构只认平台超管明确授权的分配记录", "v300 授权边界");
+    need(t, "student.orgId !== tutor.orgId", "异机构判断");
   });
 
-  it("伴学师详情：始终按当前机构校验", () => {
+  it("伴学师详情：同机构按当前范围，平台超管授权的跨机构分配按全量视图", () => {
     const c = read("api/coachRouter.ts");
-    need(c, "getStudentDetail(db, input.userId, ctx.user.orgId", "当前机构详情");
+    need(c, "same ? ctx.user.orgId : null", "跨机构授权详情视图");
     need(c, "isMyStudent(db, ctx.user", "当前 users.id 名下校验");
     need(c, "canAccessUser", "管理员统一访问校验");
   });

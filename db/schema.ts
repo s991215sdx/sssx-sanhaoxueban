@@ -253,6 +253,8 @@ export const studentTutor = mysqlTable("student_tutor", {
   tutorUserId: bigint("tutor_user_id", { mode: "number", unsigned: true }).notNull(),
   reportAccess: boolean("report_access").notNull().default(true),
   reportAccessExpiresAt: timestamp("report_access_expires_at"),
+  /** v300：分配操作人；跨机构读取仅认可平台超管明确建立的记录。 */
+  assignedBy: bigint("assigned_by", { mode: "number", unsigned: true }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

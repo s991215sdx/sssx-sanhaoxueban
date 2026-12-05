@@ -37,7 +37,9 @@ export const JOURNAL_ENTRIES: { idx: number; when: number; tag: string }[] = [{"
 , {"idx": 60, "when": 1793800000000, "tag": "0046_talent_assess"}
 , {"idx": 61, "when": 1794586203186, "tag": "0047_talent_jobs6"}
 , {"idx": 62, "when": 1794808121739, "tag": "0060_coach_invite_report_full"}
+, {"idx": 63, "when": 1796465004977, "tag": "0061_platform_cross_org_assignment"}
 ];
+
 
 
 
@@ -121,4 +123,5 @@ export const MIGRATION_SQL: Record<string, string> = {
   "0046_talent_assess": "-- v253 人才测评：四类岗位（销售咨询师 / 教学服务 / 行政 / 管理）的评估记录\n-- 与 assessment_results 分开建表的原因：\n--   1) 那张表的 kind 是学生/家庭量表的枚举，人才测评还带「岗位」「候选人」两维，塞进去要改枚举；\n--   2) 人才测评的报告体量大（十维 + 四岗匹配 + 情商十五维），且要按机构、按发起人查列表，\n--      独立表能建索引，不会让「查一个孩子的测评历史」扫到一堆员工数据。\n\nCREATE TABLE `talent_assessments` (\n\t`id` serial AUTO_INCREMENT NOT NULL,\n\t`org_id` bigint unsigned NULL,\n\t`owner_id` bigint unsigned NOT NULL DEFAULT 0,\n\t`candidate_name` varchar(64) NOT NULL DEFAULT '',\n\t`position` enum('sales','service','admin','mgmt') NOT NULL,\n\t`source` enum('self','invite') NOT NULL DEFAULT 'self',\n\t`completeness` int NOT NULL DEFAULT 0,\n\t`fit_score` int NOT NULL DEFAULT 0,\n\t`report` json NOT NULL,\n\t`answers` json,\n\t`created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n\tPRIMARY KEY (`id`),\n\tKEY `talent_assessments_owner_idx` (`owner_id`),\n\tKEY `talent_assessments_org_idx` (`org_id`),\n\tKEY `talent_assessments_time_idx` (`created_at`)\n);\n",
   "0047_talent_jobs6": "-- v270：岗位从四值扩到六值，管理改为「潜质通道」\n-- 1) enum 先保留 mgmt 作中间态，否则下面的 UPDATE 没有落点\n-- 2) 老 mgmt 记录迁到 pot：报告 JSON 是提交时的快照，内容不受影响；\n--    列表页的岗位名会显示为「管理潜质」——语义上正是它本来的意思（那本来就是一次管理评估）\n-- 3) 再去掉 mgmt，避免新旧两套并存、以后写代码还要兼容一个已死的值\nALTER TABLE `talent_assessments` MODIFY COLUMN `position` enum('mkt','sales','admin','fin','service','pot','mgmt') NOT NULL;\n--> statement-breakpoint\nUPDATE `talent_assessments` SET `position` = 'pot' WHERE `position` = 'mgmt';\n--> statement-breakpoint\nALTER TABLE `talent_assessments` MODIFY COLUMN `position` enum('mkt','sales','admin','fin','service','pot') NOT NULL;\n",
   "0060_coach_invite_report_full": "-- v297：伴学师对自己发出的码注册的学员，报告恒可看。\n-- 1) 伴学师/管理员「邀请学员默认可看报告」全部置开（存量开关统一，后台不再出现「默认无报告」）\nUPDATE `users` SET `invite_report_default` = true WHERE `role` IN ('tutor', 'admin');\n--> statement-breakpoint\n-- 2) 历史分配记录里被锁住的渠道学员：一律放开并清掉有效期。\n--    只动「渠道归属该伴学师」的行，管理员手动收回别人的权限不受影响。\nUPDATE `student_tutor` `st`\n  JOIN `invite_registrations` `ir` ON `ir`.`user_id` = `st`.`student_user_id`\n  JOIN `invite_channels` `ic` ON `ic`.`id` = `ir`.`channel_id`\n  SET `st`.`report_access` = true, `st`.`report_access_expires_at` = NULL\n  WHERE `ic`.`tutor_id` = `st`.`tutor_user_id`;\n",
+  "0061_platform_cross_org_assignment": "ALTER TABLE `student_tutor` ADD `assigned_by` bigint unsigned NULL;\n--> statement-breakpoint\nALTER TABLE `student_tutor` ADD INDEX `student_tutor_assigned_by_idx` (`assigned_by`);\n",
 };
