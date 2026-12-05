@@ -21,6 +21,19 @@ export const ORG_EDITIONS = [
 
 export type OrgEdition = (typeof ORG_EDITIONS)[number]["key"];
 
+/** 校园版免积分，以学员注册账户数控制开通规模；存量未配置的校园机构保持不限。 */
+export const DEFAULT_CAMPUS_USER_LIMIT = 200;
+export const CAMPUS_USER_LIMIT_OPTIONS = [200, 500, 1000, 2000, 5000] as const;
+
+export function isValidCampusUserLimit(raw: unknown): raw is number {
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw > 0 && raw <= 1_000_000;
+}
+
+export function campusUserLimit(settings: unknown): number | null {
+  const raw = (settings as { campusUserLimit?: unknown } | null | undefined)?.campusUserLimit;
+  return isValidCampusUserLimit(raw) ? raw : null;
+}
+
 /** 功能开关清单：key 全局统一，label/desc 给配置界面用。 */
 export const ORG_SERVICES = [
   { key: "assessCenter", label: "测评中心与批量推送", desc: "测评目录、组选推送、进度看板、预警中心" },
@@ -29,10 +42,17 @@ export const ORG_SERVICES = [
   { key: "library", label: "资料库", desc: "学习资料库模块" },
   { key: "aiCoach", label: "AI 陪练与树洞", desc: "AI 对话陪练、心情树洞" },
   { key: "reportAssign", label: "报告查看需分配", desc: "开启后伴学老师须管理员逐个分配才能看学员报告" },
+  { key: "pointsBilling", label: "积分钱包与测评扣费", desc: "关闭后本机构扫码注册、发起测评和直接提交测评均不扣积分，也不要求个人钱包" },
 ] as const;
 
 export type OrgServiceKey = (typeof ORG_SERVICES)[number]["key"];
 export type OrgServices = Record<OrgServiceKey, boolean>;
+
+/** 计费默认开启；只有平台超管显式关闭时才免积分，存量机构行为不变。 */
+export function pointsBillingEnabled(settings: unknown): boolean {
+  const services = (settings as { services?: { pointsBilling?: unknown } } | null | undefined)?.services;
+  return services?.pointsBilling !== false;
+}
 
 const EDITION_KEYS = new Set<string>(ORG_EDITIONS.map((e) => e.key));
 const SERVICE_KEYS = new Set<string>(ORG_SERVICES.map((s) => s.key));

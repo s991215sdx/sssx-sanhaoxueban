@@ -2,7 +2,7 @@
  * 学员数据聚合：管理员后台与伴学师工作台共用。
  * 隐私边界：树洞只返回心情分，不返回文字内容。
  */
-import { and, desc, eq, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import {
   assessmentResults,
   attempts,
@@ -19,7 +19,9 @@ import {
 import type { MbtiResult, DiscResult, E3V27Result, E3V37Result } from "@contracts/assessments";
 import type { MultiResult } from "@contracts/multi";
 import type { AcademicsData } from "@contracts/academics";
-import { orgScope } from "./tenant";
+import { listUnboundOrgStudentIds, sameOrg } from "./tenant";
+import { getCampusReportKinds } from "./campusReports";
+import { completedRecordsForStudent, type ReportCompletionRecord } from "@contracts/reportCompletion";
 
 type Db = ReturnType<typeof import("./queries/connection").getDb>;
 
@@ -40,6 +42,8 @@ export type StudentListItem = {
   /** V56：名下全部伴学师（多对多，含主管）；v169：附带报告权限与有效期（无权限信息=存量默认放行） */
   tutors: { id: number; name: string; reportAccess: boolean; reportAccessExpiresAt: Date | null }[];
   tutorIds: number[];
+  /** v297：当前伴学师是否通过自己的邀请码邀请到该学员（管理员全量列表不标记）。 */
+  invitedByMe?: boolean;
   /** 学员端功能开关（null=全功能） */
   enabledModules: string[] | null;
   /** V54：报告是否已推送给家长（false=伴学师把关中） */
@@ -69,16 +73,30 @@ export type StudentListItem = {
  *  避免公开邀请码注册的学员做完测评却从机构列表消失；其他机构仍严格隔离。
  *  v200：支持服务端模糊搜索（search 按姓名/手机号 LIKE）——教务角色按手机号搜索时，
  *  返回的号码是脱敏的，搜索必须在服务端用真实号码匹配。 */
-export async function listStudents(db: Db, orgId?: number | null, search?: string): Promise<StudentListItem[]> {
+export async function listStudents(
+  db: Db,
+  orgId?: number | null,
+  search?: string,
+  options?: { additionalUserIds?: Set<number> },
+): Promise<StudentListItem[]> {
   const profiles = await db.select().from(studentProfile);
-  /* 机构范围：number=本机构+无机构（v190）；null/undefined=全量（平台超管 god mode） */
+  /* 机构身份严格限本机构；无机构旧学员需有本机构邀请／分配关系。
+     additionalUserIds 只由后端传入已核验的平台超管跨机构授权，不接受客户端参数。 */
+  const legacyIds = orgId == null ? null : await listUnboundOrgStudentIds(db, orgId);
+  const additionalIds = options?.additionalUserIds;
+  const scope = orgId == null
+    ? undefined
+    : or(
+        eq(users.orgId, orgId),
+        legacyIds?.size
+          ? and(isNull(users.orgId), inArray(users.id, [...legacyIds]))
+          : undefined,
+        additionalIds?.size ? inArray(users.id, [...additionalIds]) : undefined,
+      );
   const kw = search?.trim();
   const likeKw = kw ? `%${kw.replace(/[\\%_]/g, (m) => "\\" + m)}%` : null;
   const searchCond = likeKw ? or(like(users.name, likeKw), like(users.phone, likeKw)) : undefined;
-  const allUsers =
-    orgId == null
-      ? await db.select().from(users).where(searchCond)
-      : await db.select().from(users).where(and(orgScope(orgId), searchCond));
+  const allUsers = await db.select().from(users).where(and(scope, searchCond));
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
   /* V60：附带机构品牌名，超管看全量列表时可分辨学员归属 */
   const orgRows = await db.select().from(organizations);
@@ -124,17 +142,32 @@ export async function listStudents(db: Db, orgId?: number | null, search?: strin
   // V56：学员-伴学师多对多分配（容错：表未就绪时退化为空）
   const { listTutorLinksWithAccess } = await import("./tutorAccess");
   const links = await listTutorLinksWithAccess(db);
+  // v297：注册渠道归属关系独立保留；发码伴学师对自己邀请的学员始终有报告权限。
+  const inviteTutorOf = new Map<number, number>();
+  for (const r of regRows) {
+    const ch = chanMap.get(r.channelId);
+    if (ch?.tutorId != null && r.userId > 0 && !inviteTutorOf.has(r.userId)) {
+      inviteTutorOf.set(r.userId, ch.tutorId);
+    }
+  }
   const accessOf = (studentUserId: number, tutorId: number) => {
+    if (inviteTutorOf.get(studentUserId) === tutorId) {
+      return { reportAccess: true, reportAccessExpiresAt: null };
+    }
     const l = links.find((x) => x.studentUserId === studentUserId && x.tutorUserId === tutorId);
     /* 无权限信息（迁移前存量/容错）→ 默认放行，兼容历史行为 */
     return { reportAccess: l?.reportAccess ?? true, reportAccessExpiresAt: l?.reportAccessExpiresAt ?? null };
   };
   const tutorsOf = (studentUserId: number, primaryTutorId: number | null) => {
     const ids: number[] = [];
-    if (primaryTutorId != null) ids.push(primaryTutorId);
+    if (primaryTutorId != null && (orgId == null || tutorNameMap.has(primaryTutorId))) ids.push(primaryTutorId);
     for (const l of links) {
-      if (l.studentUserId === studentUserId && !ids.includes(l.tutorUserId)) ids.push(l.tutorUserId);
+      if (l.studentUserId === studentUserId && (orgId == null || tutorNameMap.has(l.tutorUserId)) && !ids.includes(l.tutorUserId)) {
+        ids.push(l.tutorUserId);
+      }
     }
+    const invitedBy = inviteTutorOf.get(studentUserId);
+    if (invitedBy != null && !ids.includes(invitedBy) && (orgId == null || tutorNameMap.has(invitedBy))) ids.push(invitedBy);
     return ids;
   };
 
@@ -154,8 +187,8 @@ export async function listStudents(db: Db, orgId?: number | null, search?: strin
         mbti: p.mbti,
         disc: p.disc,
         onboarded: p.onboarded,
-        tutorId: p.tutorId ?? null,
-        tutorName: p.tutorId != null ? (tutorNameMap.get(p.tutorId) ?? null) : null,
+        tutorId: tutorIds[0] ?? null,
+        tutorName: tutorIds[0] != null ? (tutorNameMap.get(tutorIds[0]) ?? null) : null,
         tutors: tutorIds.map((id) => ({ id, name: tutorNameMap.get(id) ?? `伴学师${id}`, ...accessOf(p.userId, id) })),
         tutorIds,
         enabledModules: p.enabledModules ?? null,
@@ -216,6 +249,10 @@ export type StudentDetail = {
   /** v169：报告查看权限（null=管理员/学生本人/未启用视角，不限制）；
    *  allowed=false 时 assessments 只含测评清单（名称+时间），报告内容不下发。 */
   reportAccess: { allowed: boolean; expiresAt: Date | null } | null;
+  /** null = 非校园；数组 = 校园已授权报告。completedRecords 只提供测评名称与时间，不含结果。 */
+  campusReportKinds: string[] | null;
+  completedKinds: string[];
+  completedRecords: ReportCompletionRecord[];
 };
 
 /** 单个学员详情：档案 + 学业目标 + 全部测评（含原始作答）+ 学习数据。
@@ -231,11 +268,8 @@ export async function getStudentDetail(
   orgId?: number | null,
   viewer?: { userId: number; role: string },
 ): Promise<StudentDetail> {
-  if (orgId != null) {
-    const target = (await db.select({ orgId: users.orgId }).from(users).where(eq(users.id, userId)).limit(1))[0];
-    if (!target || (target.orgId !== orgId && target.orgId != null)) {
-      throw new Error("无权查看该学员");
-    }
+  if (orgId != null && !(await sameOrg(db, { orgId }, userId))) {
+    throw new Error("无权查看该学员");
   }
   const u = await db.query.users.findFirst({ where: eq(users.id, userId) });
   if (!u) throw new Error("用户不存在");
@@ -252,17 +286,18 @@ export async function getStudentDetail(
   }
 
   // 测评：每种取最新一条（含原始作答）
-  const rows = await db
-    .select()
-    .from(assessmentResults)
-    .where(eq(assessmentResults.userId, userId))
-    .orderBy(desc(assessmentResults.createdAt), desc(assessmentResults.id));
+  const [rows, campusReportKinds] = await Promise.all([
+    db.select().from(assessmentResults).where(eq(assessmentResults.userId, userId)).orderBy(desc(assessmentResults.createdAt), desc(assessmentResults.id)),
+    getCampusReportKinds(db, userId),
+  ]);
+  const completedRecords = completedRecordsForStudent(rows, userId);
+  const completedKinds = [...new Set(completedRecords.map((r) => r.kind))];
   const assessments: StudentDetail["assessments"] = { raw: [], discParents: [] };
   if (reportAccess && !reportAccess.allowed) {
     /* 无报告权限：只下发「做了哪些测评」清单（名称+时间），结果/作答一律不带 */
     assessments.raw = rows.map((r) => ({ kind: r.kind, answers: null, createdAt: r.createdAt }));
   } else {
-  // 选做测评（multi5/职业锚/霍兰德/心理健康三套）也一并带出，供伴学师查看完整报告与综合分析
+  // B 端有权限时返回全部已测报告；campusReportKinds 只约束学生／家长前台，不过滤老师和管理员后台。
   const OPTIONAL_KINDS = ["multi5", "anchor", "holland", "mental", "mentalsdq", "mentalpa", "scl90", "subject", "subject4d"] as const;
   for (const row of rows) {
     const kind = row.kind;
@@ -349,5 +384,8 @@ export async function getStudentDetail(
       planCount: Number((planC[0] as { c: number })?.c ?? 0),
     },
     reportAccess,
+    campusReportKinds,
+    completedKinds,
+    completedRecords,
   };
 }

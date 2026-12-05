@@ -57,7 +57,7 @@ describe("v200 教务(jiaowu)角色", () => {
   it("手机号脱敏：教务视角 maskPhone；搜索服务端按真实号码匹配", () => {
     need(tenant, "export function maskPhone", "maskPhone helper");
     need(admin, 'if (ctx.user.role === "jiaowu") return items.map((s) => ({ ...s, phone: maskPhone(s.phone) }))', "学员列表脱敏");
-    need(detail, "listStudents(db: Db, orgId?: number | null, search?: string)", "listStudents 服务端搜索参数");
+    need(detail, "search?: string,", "listStudents 服务端搜索参数");
     need(detail, 'or(like(users.name, likeKw), like(users.phone, likeKw))', "服务端姓名/手机号 LIKE");
   });
 

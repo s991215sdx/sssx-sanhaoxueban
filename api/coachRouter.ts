@@ -8,7 +8,7 @@ import { ACADEMIC_SUBJECTS, type AcademicsData } from "@contracts/academics";
 import { sanitizeModules } from "@contracts/studentModules";
 import { normalizeAssessKinds } from "@contracts/invite";
 import { getStudentDetail, listStudents } from "./studentDetail";
-import { isMyStudent } from "./tutorAccess";
+import { isMyStudent, listInviteeStudentIds, listPlatformGrantedStudentIds } from "./tutorAccess";
 import { sameOrg, canAccessUser } from "./tenant";
 import { tryChat } from "./ai";
 import { THREE_TIER_PLANS } from "@/data/training/threeTierPlans";
@@ -19,13 +19,16 @@ import { METHOD_BY_ID } from "@/data/training/methods";
 export const coachRouter = createRouter({
   /** 我名下的学员列表。管理员（兼伴学师）看本机构全部学员，可给每个学员做陪跑问诊。 */
   myStudents: tutorQuery.query(async ({ ctx }) => {
-    /* v216：伴学师（非管理员）按「分配给我的学员」拉全量再过滤——跨机构分配
-      （平台伴学师带校园渠道学员，如机构1伴学师带粤华学生）此前被 listStudents 的
-      orgScope 在 SQL 层直接排除，过滤还没开始就丢光了。 */
-    const all = await listStudents(getDb(), ctx.user.role === "admin" ? ctx.user.orgId : null);
-    if (ctx.user.role === "admin") return all;
-    // V56：名下 = 主管伴学师 或 student_tutor 多对多分配
-    return all.filter((s) => s.tutorId === ctx.user.id || s.tutorIds.includes(ctx.user.id));
+    const db = getDb();
+    if (ctx.user.role === "admin") return listStudents(db, ctx.user.orgId);
+    /* 本机构关系保持原口径；仅把平台超管明确授权的跨机构学员并入当前身份名下。 */
+    const platformGranted = await listPlatformGrantedStudentIds(db, ctx.user.id);
+    const all = await listStudents(db, ctx.user.orgId, undefined, { additionalUserIds: platformGranted });
+    // V56：名下 = 主管伴学师 / 多对多分配；v297：也包括经自己的码注册的学员。
+    const invitees = await listInviteeStudentIds(db, ctx.user.id);
+    return all
+      .filter((s) => s.tutorId === ctx.user.id || s.tutorIds.includes(ctx.user.id) || invitees.has(s.userId))
+      .map((s) => ({ ...s, invitedByMe: invitees.has(s.userId) }));
   }),
 
   /** 学员详情（伴学师仅可查自己名下学员；管理员可查本机构任意学员）。 */
@@ -34,16 +37,15 @@ export const coachRouter = createRouter({
     .query(async ({ input, ctx }) => {
       const db = getDb();
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (!(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await canAccessUser(db, ctx.user, input.userId))) {
         throw new Error("这位同学不在你的机构内");
       }
-      /* v230：跨机构分配（平台超管建立）的学员按全量视图返回，不再按本机构范围裁剪 */
+      /* 平台超管授权的跨机构分配已通过上面的关系校验，此处不能再用本机构范围二次拦截。 */
       const same = await sameOrg(db, ctx.user, input.userId);
-      const orgParam = same ? ctx.user.orgId : null;
-      return getStudentDetail(db, input.userId, orgParam, { userId: ctx.user.id, role: ctx.user.role });
+      return getStudentDetail(db, input.userId, same ? ctx.user.orgId : null, { userId: ctx.user.id, role: ctx.user.role });
     }),
 
   /** 伴学师代学员填写成绩与目标（校验规则与学生端 profileRouter.saveAcademics 一致）。 */
@@ -71,7 +73,7 @@ export const coachRouter = createRouter({
         await db.select().from(studentProfile).where(eq(studentProfile.userId, input.userId)).limit(1)
       )[0];
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (!(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -104,7 +106,7 @@ export const coachRouter = createRouter({
     .query(async ({ input, ctx }) => {
       const db = getDb();
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (!(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -137,7 +139,7 @@ export const coachRouter = createRouter({
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (!(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -161,7 +163,7 @@ export const coachRouter = createRouter({
         await db.select().from(studentProfile).where(eq(studentProfile.userId, uid)).limit(1)
       )[0];
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, uid))) {
+        if (!(await isMyStudent(db, ctx.user, uid))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, uid))) {
@@ -190,7 +192,7 @@ export const coachRouter = createRouter({
       const uid = Number(input.userId);
       if (!Number.isInteger(uid) || uid <= 0) throw new Error("参数不对：缺少学员 ID");
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, uid))) {
+        if (!(await isMyStudent(db, ctx.user, uid))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, uid))) {
@@ -218,7 +220,7 @@ export const coachRouter = createRouter({
         await db.select().from(studentProfile).where(eq(studentProfile.userId, input.userId)).limit(1)
       )[0];
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (!(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -261,7 +263,7 @@ export const coachRouter = createRouter({
     .mutation(async ({ ctx, input }) => {
       const db = getDb();
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (!(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -284,7 +286,7 @@ export const coachRouter = createRouter({
     .query(async ({ ctx, input }) => {
       const db = getDb();
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (!(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -330,7 +332,7 @@ export const coachRouter = createRouter({
       if (input.userId) {
         /* V59：管理员（兼伴学师）可带入本机构任意学员；伴学师仅限名下学员 */
         if (ctx.user.role !== "admin") {
-          if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+          if (!(await isMyStudent(db, ctx.user, input.userId))) {
             throw new Error("这位同学不在你的伴学名单里");
           }
         } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -425,7 +427,7 @@ export const coachRouter = createRouter({
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
       if (ctx.user.role !== "admin") {
-        if (!(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (!(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -480,7 +482,7 @@ export const coachRouter = createRouter({
       if (!target.deletedAt) throw new Error("该学员不在回收站里");
       if (ctx.user.role !== "admin") {
         /* 伴学师：名下学员、扫自己码注册的学员、或自己删的学员才可恢复 */
-        if (target.deletedBy !== ctx.user.id && !(await isMyStudent(db, ctx.user.id, input.userId))) {
+        if (target.deletedBy !== ctx.user.id && !(await isMyStudent(db, ctx.user, input.userId))) {
           throw new Error("这位同学不在你的伴学名单里");
         }
       } else if (!(await sameOrg(db, ctx.user, input.userId))) {
@@ -500,7 +502,7 @@ export const coachRouter = createRouter({
     const purged = await purgeExpiredStudents(db);
     const all = await listDeletedStudents(db, ctx.user.orgId);
     if (ctx.user.role === "admin") return { items: all, purged };
-    const visible = await visibleDeletedStudentIds(db, ctx.user.id);
+    const visible = await visibleDeletedStudentIds(db, ctx.user);
     return { items: all.filter((s) => visible.has(s.userId)), purged };
   }),
 });
