@@ -82,9 +82,23 @@ describe("机构测评计价与课程节奏", () => {
 
   it("跨机构旧分配关系不能绕过机构边界", async () => {
     const { assertStudentAccess } = await import("./orgAccess");
-    const db = { select: vi.fn(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 101, orgId: 8, role: "user", deletedAt: null }] }) }) })) };
+    const reads = [
+      [{ id: 101, orgId: 8, role: "user", deletedAt: null }],
+      [{ orgId: 8 }],
+      [],
+    ];
+    const db = {
+      select: vi.fn(() => {
+        const builder = {
+          from: () => builder,
+          innerJoin: () => builder,
+          where: () => ({ limit: async () => reads.shift() ?? [] }),
+        };
+        return builder;
+      }),
+    };
     await expect(assertStudentAccess(db as never, { id: 9, orgId: 7, role: "tutor" }, 101)).rejects.toThrow("其他机构");
-    expect(db.select).toHaveBeenCalledTimes(2);
+    expect(db.select).toHaveBeenCalledTimes(3);
   });
 
   it("完成课堂时，出席学员没有独立行动会被服务端拒绝", async () => {

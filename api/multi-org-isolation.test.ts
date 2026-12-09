@@ -24,12 +24,12 @@ function dbWithReads(reads: unknown[][]) {
 }
 
 describe("v256 多机构、学校身份的后端隔离", () => {
-  it("A／B 机构各自按 users.id 取名下学员，历史跨机构关系不能放行", async () => {
+  it("A／B 机构各自按 users.id 取名下学员，无平台授权的历史跨机构关系不能放行", async () => {
     const own = dbWithReads([[{ orgId: 10 }], [{ tutorId: 101 }]]);
     await expect(isMyStudent(own.db, { id: 101, orgId: 10 }, 1001)).resolves.toBe(true);
-    const other = dbWithReads([[{ orgId: 20 }]]);
+    const other = dbWithReads([[{ orgId: 20 }], []]);
     await expect(isMyStudent(other.db, { id: 101, orgId: 10 }, 2001)).resolves.toBe(false);
-    expect(other.select).toHaveBeenCalledOnce();
+    expect(other.select).toHaveBeenCalledTimes(2);
   });
 
   it("C 学校管理员与伴学师权限不同，伴学师不能读取同校其他教师的学生", async () => {

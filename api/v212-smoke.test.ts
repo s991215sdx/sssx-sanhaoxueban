@@ -34,8 +34,8 @@ describe("v212 伴学师/教务可移出机构", () => {
     }
   });
 
-  it("前端：用户管理列表对伴学师/教务显示移出机构按钮", () => {
-    need(admin, '(u.role === "tutor" || u.role === "jiaowu") && <DeleteStudentButton', "员工列表移出按钮");
+  it("前端：用户管理列表对所有非管理员显示删除按钮", () => {
+    need(admin, 'u.role !== "admin" && <DeleteStudentButton', "用户列表删除按钮");
   });
 
   it("BUILD_TAG 不低于 v212", () => {

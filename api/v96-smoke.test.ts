@@ -1,4 +1,4 @@
-/* v96 冒烟：学员删除 / 回收站——软删（users.deleted_at）+ 2 个月保留 + 到期物理清除 */
+/* v96 冒烟：学员删除 / 回收站——软删（users.deleted_at）+ 1 个月保留 + 到期物理清除 */
 import { describe, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

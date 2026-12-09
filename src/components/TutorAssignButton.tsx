@@ -62,16 +62,17 @@ export default function TutorAssignButton({
     if (!open || !anchorRef.current) return;
     const rect = anchorRef.current.getBoundingClientRect();
     const panelH = panelRef.current?.offsetHeight ?? 300;
+    const panelW = Math.min(600, window.innerWidth - 16);
     const gap = 6;
     let top = rect.bottom + gap;
     if (top + panelH > window.innerHeight - 8) {
       top = Math.max(8, rect.top - panelH - gap);
     }
-    const left = Math.min(Math.max(8, rect.right - 280), window.innerWidth - 288);
+    const left = Math.min(Math.max(8, rect.right - panelW), window.innerWidth - panelW - 8);
     setPos({ top, left });
   }, [open, tutors.length]);
 
-  /* 点面板外 / Esc / 滚动 → 关闭（固定定位不跟随滚动，留着会飘） */
+  /* 点面板外 / Esc / 页面滚动 → 关闭；面板内部滚动必须保留，否则会无法看完伴学师 */
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -80,12 +81,17 @@ export default function TutorAssignButton({
       setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onScroll = (e: Event) => {
+      if (panelRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
     window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", () => setOpen(false), { capture: true });
+    window.addEventListener("scroll", onScroll, { capture: true });
     return () => {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, { capture: true });
     };
   }, [open]);
 
@@ -112,17 +118,20 @@ export default function TutorAssignButton({
           <div
             ref={panelRef}
             style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}
-            className="fixed z-[90] w-[280px] rounded-xl border border-border bg-cream-card p-3 shadow-lg"
+            className="fixed z-[90] flex max-h-[calc(100vh-16px)] w-[600px] max-w-[calc(100vw-16px)] flex-col rounded-xl border border-border bg-cream-card p-3 shadow-lg"
           >
-            <span className="flex items-center justify-between">
+            <span className="flex shrink-0 items-center justify-between">
               <span className="text-[12px] font-bold text-olive">分配给哪些{tutorLabel}？</span>
               <button onClick={() => setOpen(false)} className="rounded p-0.5 text-olive-mute hover:text-olive">
                 <X size={14} />
               </button>
             </span>
-            <span className="mt-2 flex flex-col gap-1.5">
+            <span
+              data-testid="tutor-picker-list"
+              className="mt-2 grid max-h-[55vh] min-h-0 grid-cols-2 content-start items-start gap-1.5 overflow-y-auto pr-1"
+            >
               {tutors.length === 0 && (
-                <span className="text-[12px] text-olive-mute">还没有{tutorLabel}，请先在「总览」里设置。</span>
+                <span className="col-span-2 text-[12px] text-olive-mute">还没有{tutorLabel}，请先在「总览」里设置。</span>
               )}
               {tutors.map((t) => {
                 const on = selected.includes(t.id);
@@ -130,11 +139,11 @@ export default function TutorAssignButton({
                 return (
                   <span
                     key={t.id}
-                    className={`rounded-lg border px-2.5 py-1.5 ${
+                    className={`min-w-0 rounded-lg border px-2.5 py-1.5 ${
                       on ? "border-transparent bg-brand/10" : "border-border bg-cream"
                     }`}
                   >
-                    <label className="flex cursor-pointer items-center gap-2 text-[12.5px]">
+                    <label className="flex cursor-pointer flex-wrap items-center gap-2 text-[12.5px]">
                       <input
                         type="checkbox"
                         checked={on}
@@ -142,11 +151,11 @@ export default function TutorAssignButton({
                           setSelected((s) => (on ? s.filter((id) => id !== t.id) : [...s, t.id]));
                           if (!on && !access[t.id]) setAccess((a) => ({ ...a, [t.id]: { report: true, expiresAt: null } }));
                         }}
-                        className="accent-[#52A965]"
+                        className="shrink-0 accent-[#52A965]"
                       />
-                      <span className={on ? "font-semibold text-olive" : "text-olive-soft"}>{t.name}</span>
+                      <span className={`min-w-0 ${on ? "font-semibold text-olive" : "text-olive-soft"}`}>{t.name}</span>
                       {t.orgName && (
-                        <span className="rounded-full bg-lime-pale px-1.5 py-px text-[10.5px] text-olive-mute">{t.orgName}</span>
+                        <span className="max-w-full rounded-full bg-lime-pale px-1.5 py-px text-[10.5px] text-olive-mute">{t.orgName}</span>
                       )}
                     </label>
                     {on && (
@@ -174,7 +183,7 @@ export default function TutorAssignButton({
                 );
               })}
             </span>
-            <span className="mt-2.5 flex items-center gap-2">
+            <span data-testid="tutor-picker-footer" className="mt-2.5 flex shrink-0 flex-wrap items-center gap-2 border-t border-border bg-cream-card pt-2.5">
               <button
                 onClick={() =>
                   save.mutate({

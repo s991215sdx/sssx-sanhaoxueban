@@ -5,8 +5,14 @@ import { attempts, dailyPlans, errorLogs, moodEntries, organizations, papers, pr
 import { getStudentDetail, listStudents } from "./studentDetail";
 import { isPlatformAdmin, listOrgStudentIds, maskPhone, orgScope, sameOrg } from "./tenant";
 
-/** 新增分配也必须落在同一机构；无机构旧学员可明确分配给一位机构伴学师。 */
-async function assertAssignmentTenant(db: ReturnType<typeof getDb>, studentUserId: number, tutorUserId: number) {
+/** 普通管理员／教务的新增分配必须落在同一机构；平台超管可明确建立跨机构分配。 */
+export async function assertAssignmentTenant(
+  db: ReturnType<typeof getDb>,
+  actor: Parameters<typeof isPlatformAdmin>[0],
+  studentUserId: number,
+  tutorUserId: number,
+) {
+  if (isPlatformAdmin(actor)) return;
   const pair = await db.select({ id: users.id, orgId: users.orgId }).from(users)
     .where(inArray(users.id, [studentUserId, tutorUserId]));
   const student = pair.find((user) => user.id === studentUserId);
@@ -163,7 +169,7 @@ export const adminRouter = createRouter({
       if (!(await sameOrg(db, ctx.user, input.studentUserId))) throw new Error("该学员不在你的机构内");
       if (input.tutorId != null) {
         if (!(await sameOrg(db, ctx.user, input.tutorId))) throw new Error("该伴学师不在你的机构内");
-        await assertAssignmentTenant(db, input.studentUserId, input.tutorId);
+        await assertAssignmentTenant(db, ctx.user, input.studentUserId, input.tutorId);
         const t = await db.query.users.findFirst({ where: eq(users.id, input.tutorId) });
         if (!t || (t.role !== "tutor" && t.role !== "admin")) throw new Error("对方不是伴学师");
       }
@@ -174,7 +180,7 @@ export const adminRouter = createRouter({
       // 多对多表同步：单选分配 = 全量替换为该伴学师一人（解除 = 清空）
       await db.delete(studentTutor).where(eq(studentTutor.studentUserId, input.studentUserId));
       if (input.tutorId != null) {
-        await db.insert(studentTutor).values({ studentUserId: input.studentUserId, tutorUserId: input.tutorId });
+        await db.insert(studentTutor).values({ studentUserId: input.studentUserId, tutorUserId: input.tutorId, assignedBy: ctx.user.id });
       }
       return { ok: true };
     }),
@@ -210,7 +216,7 @@ export const adminRouter = createRouter({
       const tutorIds = items.map((t) => t.tutorUserId);
       for (const sid of studentIds) {
         if (!(await sameOrg(db, ctx.user, sid))) throw new Error(`学员 ${sid} 不在你的机构内`);
-        for (const tutorId of tutorIds) await assertAssignmentTenant(db, sid, tutorId);
+        for (const tutorId of tutorIds) await assertAssignmentTenant(db, ctx.user, sid, tutorId);
         /* 合并：仅重写这些伴学师的记录，保留学员名下其他伴学师 */
         await db.delete(studentTutor).where(and(eq(studentTutor.studentUserId, sid), inArray(studentTutor.tutorUserId, tutorIds)));
         await db.insert(studentTutor).values(
@@ -219,6 +225,7 @@ export const adminRouter = createRouter({
             tutorUserId: t.tutorUserId,
             reportAccess: t.reportAccess,
             reportAccessExpiresAt: t.expiresAt,
+            assignedBy: ctx.user.id,
           })),
         );
         const prof = await db.query.studentProfile.findFirst({ where: eq(studentProfile.userId, sid) });
@@ -260,7 +267,7 @@ export const adminRouter = createRouter({
       const ids = items.map((t) => t.tutorUserId);
       for (const id of ids) {
         if (!(await sameOrg(db, ctx.user, id))) throw new Error(`用户 ${id} 不在你的机构内`);
-        await assertAssignmentTenant(db, input.studentUserId, id);
+        await assertAssignmentTenant(db, ctx.user, input.studentUserId, id);
         const t = await db.query.users.findFirst({ where: eq(users.id, id) });
         if (!t) throw new Error(`用户 ${id} 不存在`);
         if (t.role !== "tutor" && t.role !== "admin") throw new Error(`「${t.name ?? id}」当前不是伴学师，请先在总览把该账号设为伴学师，或改选其他伴学师`);
@@ -273,6 +280,7 @@ export const adminRouter = createRouter({
             tutorUserId: t.tutorUserId,
             reportAccess: t.reportAccess,
             reportAccessExpiresAt: t.expiresAt,
+            assignedBy: ctx.user.id,
           })),
         );
       }
@@ -293,7 +301,7 @@ export const adminRouter = createRouter({
       const db = getDb();
       if (!(await sameOrg(db, ctx.user, input.studentUserId))) throw new Error("该学员不在你的机构内");
       if (!(await sameOrg(db, ctx.user, input.tutorUserId))) throw new Error("该伴学师不在你的机构内");
-      await assertAssignmentTenant(db, input.studentUserId, input.tutorUserId);
+      await assertAssignmentTenant(db, ctx.user, input.studentUserId, input.tutorUserId);
       const t = await db.query.users.findFirst({ where: eq(users.id, input.tutorUserId) });
       if (!t || (t.role !== "tutor" && t.role !== "admin")) throw new Error("对方不是伴学师");
       const expiresAt = typeof input.expiresAt === "string" && input.expiresAt ? new Date(input.expiresAt) : null;
@@ -314,7 +322,7 @@ export const adminRouter = createRouter({
       if (existing) {
         await db
           .update(studentTutor)
-          .set({ reportAccess: grant, reportAccessExpiresAt: expiresAt })
+          .set({ reportAccess: grant, reportAccessExpiresAt: expiresAt, assignedBy: ctx.user.id })
           .where(eq(studentTutor.id, existing.id));
       } else {
         await db.insert(studentTutor).values({
@@ -322,6 +330,7 @@ export const adminRouter = createRouter({
           tutorUserId: input.tutorUserId,
           reportAccess: grant,
           reportAccessExpiresAt: expiresAt,
+          assignedBy: ctx.user.id,
         });
       }
       return { ok: true as const, granted: grant, expiresAt };

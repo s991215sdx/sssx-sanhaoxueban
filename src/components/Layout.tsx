@@ -393,7 +393,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               {!collapsed && "学员分配台"}
             </NavLink>
           )}
-          {/* v96：回收站（已删学员 2 个月保留期，可恢复） */}
+          {/* v96：回收站（已删学员 1 个月保留期，可恢复） */}
           {showCoach && (
             <NavLink
               to="/recycle-bin"

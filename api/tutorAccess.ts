@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { inviteChannels, inviteRegistrations, studentProfile, studentTutor, users, type User } from "@db/schema";
 
 type Db = ReturnType<typeof import("./queries/connection").getDb>;
@@ -117,8 +117,25 @@ export async function listInviteeStudentIds(db: Db, tutorUserId: number): Promis
 }
 
 /**
+ * v300：平台超管明确授权的跨机构学员 ID。
+ * assigned_by 必须仍对应 org_id IS NULL 的管理员；历史无授权人的关系不放大权限。
+ */
+export async function listPlatformGrantedStudentIds(db: Db, tutorUserId: number): Promise<Set<number>> {
+  const rows = await db
+    .select({ studentUserId: studentTutor.studentUserId })
+    .from(studentTutor)
+    .innerJoin(users, eq(studentTutor.assignedBy, users.id))
+    .where(and(
+      eq(studentTutor.tutorUserId, tutorUserId),
+      eq(users.role, "admin"),
+      isNull(users.orgId),
+    ));
+  return new Set(rows.map((row) => row.studentUserId));
+}
+
+/**
  * 判定某学员是否属于当前伴学师身份的名下。
- * 先检查机构边界，再检查主管／分配／本身份邀请关系；旧跨机构关系不能越权。
+ * 同机构沿用主管／分配／本身份邀请关系；跨机构只认平台超管明确授权的分配记录。
  * 无机构旧学员只对实际关联的当前身份可见，不会因关系查询而公开给其他机构。
  */
 export async function isMyStudent(
@@ -127,8 +144,22 @@ export async function isMyStudent(
   studentUserId: number,
 ): Promise<boolean> {
   const student = (await db.select({ orgId: users.orgId }).from(users).where(eq(users.id, studentUserId)).limit(1))[0];
-  if (!student || (tutor.orgId != null && student.orgId != null && student.orgId !== tutor.orgId)) return false;
+  if (!student) return false;
   const tutorUserId = tutor.id;
+  if (tutor.orgId != null && student.orgId != null && student.orgId !== tutor.orgId) {
+    const granted = await db
+      .select({ id: studentTutor.id })
+      .from(studentTutor)
+      .innerJoin(users, eq(studentTutor.assignedBy, users.id))
+      .where(and(
+        eq(studentTutor.studentUserId, studentUserId),
+        eq(studentTutor.tutorUserId, tutorUserId),
+        eq(users.role, "admin"),
+        isNull(users.orgId),
+      ))
+      .limit(1);
+    return granted.length > 0;
+  }
   const p = (
     await db
       .select({ tutorId: studentProfile.tutorId })

@@ -73,10 +73,17 @@ export type StudentListItem = {
  *  避免公开邀请码注册的学员做完测评却从机构列表消失；其他机构仍严格隔离。
  *  v200：支持服务端模糊搜索（search 按姓名/手机号 LIKE）——教务角色按手机号搜索时，
  *  返回的号码是脱敏的，搜索必须在服务端用真实号码匹配。 */
-export async function listStudents(db: Db, orgId?: number | null, search?: string): Promise<StudentListItem[]> {
+export async function listStudents(
+  db: Db,
+  orgId?: number | null,
+  search?: string,
+  options?: { additionalUserIds?: Set<number> },
+): Promise<StudentListItem[]> {
   const profiles = await db.select().from(studentProfile);
-  /* 机构身份严格限本机构；无机构旧学员需有本机构邀请／分配关系。 */
+  /* 机构身份严格限本机构；无机构旧学员需有本机构邀请／分配关系。
+     additionalUserIds 只由后端传入已核验的平台超管跨机构授权，不接受客户端参数。 */
   const legacyIds = orgId == null ? null : await listUnboundOrgStudentIds(db, orgId);
+  const additionalIds = options?.additionalUserIds;
   const scope = orgId == null
     ? undefined
     : or(
@@ -84,6 +91,7 @@ export async function listStudents(db: Db, orgId?: number | null, search?: strin
         legacyIds?.size
           ? and(isNull(users.orgId), inArray(users.id, [...legacyIds]))
           : undefined,
+        additionalIds?.size ? inArray(users.id, [...additionalIds]) : undefined,
       );
   const kw = search?.trim();
   const likeKw = kw ? `%${kw.replace(/[\\%_]/g, (m) => "\\" + m)}%` : null;

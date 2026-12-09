@@ -34,10 +34,10 @@ describe("v93/v256 多身份机构隔离与历史无机构学员", () => {
     need(src, "orgScope", "orgScope helper 存在");
   });
 
-  it("isMyStudent：先校验机构，再校验当前身份关系", () => {
+  it("isMyStudent：同机构按当前身份关系，跨机构需平台超管明确授权", () => {
     const src = read("api/tutorAccess.ts");
-    need(src, "student.orgId !== tutor.orgId", "跨机构关系拒绝");
-    need(src, "旧跨机构关系不能越权", "跨机构拒绝注释");
+    need(src, "student.orgId !== tutor.orgId", "跨机构关系判断");
+    need(src, "跨机构只认平台超管明确授权的分配记录", "跨机构授权注释");
   });
 
   it("报告页桌面端整体放大（zoom）仍在", () => {

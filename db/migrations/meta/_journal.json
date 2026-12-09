@@ -429,6 +429,13 @@
       "when": 1794808121739,
       "tag": "0060_coach_invite_report_full",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "5",
+      "when": 1796465004977,
+      "tag": "0061_platform_cross_org_assignment",
+      "breakpoints": true
     }
   ]
 }

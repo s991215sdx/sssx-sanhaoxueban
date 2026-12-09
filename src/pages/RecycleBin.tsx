@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { RotateCcw, Trash2, GraduationCap } from "lucide-react";
 
 /**
- * v96 · 回收站（/recycle-bin）：已删除、尚在 2 个月保留期内的学员。
+ * v96 · 回收站（/recycle-bin）：已删除、尚在 1 个月保留期内的学员。
  * 打开本页会先自动清扫一次到期数据（超期未恢复的学员已被物理清除，无法再列出）。
  * 管理员看本机构（超管看全量）；伴学师看自己名下被删的学员。
  */
@@ -17,6 +17,7 @@ export default function RecycleBin() {
       void utils.coach.recycleBin.invalidate();
       void utils.coach.myStudents.invalidate();
       void utils.admin.students.invalidate();
+      void utils.admin.users.invalidate();
     },
   });
 
@@ -42,7 +43,7 @@ export default function RecycleBin() {
           回收站
         </h1>
         <p className="mt-1 text-[13px] leading-relaxed text-olive-mute">
-          已删除的学员在这里保留 <b className="text-olive">2 个月</b>：期间可随时恢复（学员即可正常登录、数据原样）；
+          已删除的学员在这里保留 <b className="text-olive">1 个月</b>：期间可随时恢复（学员即可正常登录、数据原样）；
           到期未恢复的将<b className="text-olive">自动彻底删除，不可找回</b>。
           {data && data.purged > 0 && (
             <span className="ml-1 font-semibold text-[#A82524]">本次已自动清理 {data.purged} 位到期学员。</span>

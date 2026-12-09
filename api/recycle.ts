@@ -1,7 +1,7 @@
 /**
  * v96：学员删除 / 回收站。
  * 软删 = users.deleted_at 打时间戳：学员从所有列表消失、无法登录（middleware 拦截），
- * 数据保留 2 个月（RETENTION_MS）——期间可在回收站一键恢复；
+ * 数据保留 1 个月（RETENTION_MS）——期间可在回收站一键恢复；
  * 到期未恢复则由 purgeExpiredStudents 物理清除该学员的全部数据（惰性触发：
  * 服务启动时 + 每次打开回收站时各扫一遍）。
  */
@@ -27,9 +27,14 @@ import {
 
 type Db = ReturnType<typeof import("./queries/connection").getDb>;
 
-/** 删除后保留期限：2 个月（按 62 天计）。 */
-export const RETENTION_DAYS = 62;
+/** v301：删除后保留 1 个月（按 30 天计），到期物理清除。 */
+export const RETENTION_DAYS = 30;
 export const RETENTION_MS = RETENTION_DAYS * 24 * 3600 * 1000;
+
+/** 独立成纯函数，确保到期边界有回归测试；等于 30 天整也立即清理。 */
+export function isRetentionExpired(deletedAt: Date, now = Date.now()): boolean {
+  return now - deletedAt.getTime() >= RETENTION_MS;
+}
 
 /** 该学员数据所在的全部业务表（student_tutor/student_prescriptions 走 studentUserId 单独删，users 本体最后删）。 */
 const USER_DATA_TABLES = [
@@ -67,7 +72,7 @@ export async function purgeExpiredStudents(db: Db): Promise<number> {
   const now = Date.now();
   let purged = 0;
   for (const r of rows) {
-    if (r.deletedAt && now - r.deletedAt.getTime() >= RETENTION_MS) {
+    if (r.deletedAt && isRetentionExpired(r.deletedAt, now)) {
       await purgeStudent(db, r.id);
       purged++;
     }
