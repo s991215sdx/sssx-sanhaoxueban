@@ -36,6 +36,6 @@ describe("v301 总览删除与回收站一个月保留", () => {
   });
 
   it("版本号递增到 v301", () => {
-    expect(read("api/router.ts")).toContain('const BUILD_TAG = "v301-2026-12-05"');
+    expect(read("api/router.ts")).toContain('const BUILD_TAG = "v302-2026-12-09"');
   });
 });
