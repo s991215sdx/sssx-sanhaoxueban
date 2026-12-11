@@ -23,6 +23,7 @@ const ZhihuiReportBody = lazy(() =>
   import("@/pages/ZhihuiReport").then((m) => ({ default: m.ZhihuiReportBody }))
 );
 import { downloadReportPdf } from "@/lib/reportPdf";
+import { latestAssessmentDate } from "@/lib/assessmentDate";
 import { trpc } from "@/providers/trpc";
 import type { CombinedSection, CombinedReport } from "@/data/reports";
 import type { MbtiResult, DiscResult } from "@contracts/assessments";
@@ -2399,11 +2400,8 @@ function ReportViewInner({
   );
   /* v184：单项测评报告「原版 / 新版（olive book 式样）」并存切换，按 tab key 记忆 */
   const [oliveNew, setOliveNew] = useState<Record<string, boolean>>({});
-  /** 各测评的作答日期（取原始记录），用于新版报告封面 */
-  const oliveDate = (kind: string) => {
-    const r = data?.raw?.find((x) => x.kind === kind);
-    return r ? new Date(r.createdAt).toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" }) : undefined;
-  };
+  /** v304：报告封面固定显示结果记录的真实提交日期，不使用查看／打印当天。 */
+  const oliveDate = (kind: string) => latestAssessmentDate(data?.raw ?? [], [kind]);
   /* v183c：打印前把打印根直挂 body（配 index.css 的 body.print-report 规则，避免绝对定位
      分页重影），同时展开所有折叠块；打印后归位，保证 PDF 完整且版式不乱。 */
   useEffect(() => {
@@ -2975,6 +2973,7 @@ function ReportViewInner({
             <OliveGuidance
               data={data as ReportAssessmentData | undefined}
               profile={profile}
+              date={latestAssessmentDate(data?.raw ?? [], ["e3", "mbti", "disc", "multi5", "anchor", "holland", "subject", "subject4d"])}
               academics={academics}
               records={(academicRecords ?? undefined) as import("@/data/reports/guidance").GuidanceRecord[] | undefined}
               onAssess={(start) => reveal({ kind: "assess", start })}
@@ -3244,6 +3243,7 @@ function ReportViewInner({
               raw={data?.raw}
               name={profile?.name ?? ""}
               grade={profile?.grade ?? null}
+              date={latestAssessmentDate(data?.raw ?? [], ["disc", "discparent", "e3parent"])}
             />
           ) : (
             <ParentReportTab student={disc ?? null} parents={discParents} e3parent={parentResult} raw={data?.raw} />
@@ -3606,6 +3606,7 @@ function ReportViewInner({
                 <CombinedV39Report
                   name={profile?.name ?? ""}
                   grade={profile?.grade ?? null}
+                  date={oliveDate("e3")}
                   e3={e3v37!}
                   raw={data?.raw}
                   academics={academics}

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState, useContext } from "react";
 import { ReportBrandCtx } from "@/components/reports/olive/OliveBook";
 import { downloadReportPdf } from "@/lib/reportPdf";
+import { compactAssessmentDate, formatAssessmentDate } from "@/lib/assessmentDate";
 import { useSearchParams, Link } from "react-router";
 import { trpc } from "@/providers/trpc";
 import { defaultFullScore } from "@contracts/academics";
@@ -483,10 +484,13 @@ export function ZhihuiReportBody({ studentId, printId }: { studentId?: number; p
   }, [matrixBands]);
   const matrixStartNo = 19;
   const afterMxNo = matrixStartNo + matrixPages.length; // 分年级规划起始页码
+  /* v304：封面和编号共用真实测评记录时间；主记录为学科四维，缺失时才取霍兰德。 */
+  const measuredAt = data?.subject4d?.createdAt ?? data?.holland?.createdAt ?? null;
+  const reportDate = formatAssessmentDate(measuredAt) ?? "—";
   const reportNo = useMemo(() => {
-    const d = data?.subject4d?.createdAt ? new Date(data.subject4d.createdAt) : new Date();
-    return `ZH${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${data?.student.id ?? 0}`;
-  }, [data]);
+    const day = compactAssessmentDate(measuredAt);
+    return day ? `ZH${day}-${data?.student.id ?? 0}` : `ZH-${data?.student.id ?? 0}`;
+  }, [measuredAt, data?.student.id]);
 
   /* 门类推荐指数：霍兰德门类权重(×2) + 推荐专业类命中(+3) + 学科四维 Top3 映射(4/3/2)；
      首选历史时自然科学门类折半（呼应「理工农医多要求物理+化学」的选科门槛） */
@@ -647,7 +651,7 @@ export function ZhihuiReportBody({ studentId, printId }: { studentId?: number; p
             {/* v206：校园渠道学生在年级后加班级行 */}
             {stuCampus && stuClass && <><span className="muted">班　　级</span><span style={{ fontWeight: 600 }}>{stuClass}</span></>}
             <span className="muted">报告编号</span><span style={{ fontWeight: 600 }}>{reportNo}</span>
-            <span className="muted">报告日期</span><span style={{ fontWeight: 600 }}>{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" })}</span>
+            <span className="muted">报告日期</span><span style={{ fontWeight: 600 }}>{reportDate}</span>
           </div>
         </div>
       </Page>

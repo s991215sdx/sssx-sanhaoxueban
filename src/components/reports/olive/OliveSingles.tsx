@@ -17,8 +17,6 @@ import { OBook, OPage, OCover, OPartTag, OSecTitle, OCard, ODots, OTag, OTypeHer
 
 const POLE_NAME: Record<string, string> = { E: "外向", I: "内向", S: "实感", N: "直觉", T: "思考", F: "情感", J: "判断", P: "感知" };
 
-const TODAY = () => new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
-
 export type OliveBaseProps = { name: string; grade?: string | null; date?: string };
 
 /* ================= 1. MBTI ================= */
@@ -36,7 +34,7 @@ export function OliveMbti({ result, name, grade, date }: OliveBaseProps & { resu
         klabel="EVALUATION REPORT · MBTI 性格测评"
         title={<span>MBTI 性格<br />测评报告</span>}
         subtitle="四个维度 · 八个倾向 —— 认识自己的性格，找到更舒服的学习方式"
-        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["测评类型", `${result.type} · ${report.name}`], ["报告日期", date ?? TODAY()]]}
+        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["测评类型", `${result.type} · ${report.name}`], ["报告日期", date ?? "—"]]}
       />
       <OPage no={2} foot="EVALUATION REPORT · MBTI">
         <OPartTag>PART 1</OPartTag>
@@ -90,7 +88,7 @@ export function OliveDisc({ primary, dims, name, grade, date }: OliveBaseProps &
         klabel="EVALUATION REPORT · DISC 行为风格测评"
         title={<span>DISC 行为风格<br />测评报告</span>}
         subtitle="四种行为风格 —— 看见自己的行为模式，让沟通更顺畅"
-        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["主导类型", `${primary} · ${report.name}`], ["报告日期", date ?? TODAY()]]}
+        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["主导类型", `${primary} · ${report.name}`], ["报告日期", date ?? "—"]]}
       />
       <OPage no={2} foot="EVALUATION REPORT · DISC">
         <OPartTag>PART 1</OPartTag>
@@ -129,7 +127,7 @@ export function OliveHolland({ result, name, grade, date }: OliveBaseProps & { r
         klabel="EVALUATION REPORT · 霍兰德职业兴趣测评"
         title={<span>霍兰德职业兴趣<br />测评报告</span>}
         subtitle="RIASEC 六种类型 —— 兴趣是学习的隐形发动机"
-        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["兴趣代码", result.code], ["报告日期", date ?? TODAY()]]}
+        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["兴趣代码", result.code], ["报告日期", date ?? "—"]]}
       />
       <OPage no={2} foot="EVALUATION REPORT · HOLLAND">
         <OPartTag>PART 1</OPartTag>
@@ -192,7 +190,7 @@ export function OliveMulti5({ result, name, grade, date }: OliveBaseProps & { re
         klabel="EVALUATION REPORT · 多元智能五项测评"
         title={<span>多元智能五项<br />测评报告</span>}
         subtitle="推理 · 细节 · 数字 · 词义 · 空间 —— 五项基础学能，看见认知的强项与短板"
-        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["综合得分", `${result.overall} / 100`], ["报告日期", date ?? TODAY()]]}
+        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["综合得分", `${result.overall} / 100`], ["报告日期", date ?? "—"]]}
       />
       <OPage no={2} foot="EVALUATION REPORT · MULTI5">
         <OPartTag>PART 1</OPartTag>
@@ -251,7 +249,7 @@ export function OliveAnchor({ result, name, grade, date }: OliveBaseProps & { re
         klabel="EVALUATION REPORT · 职业锚测评"
         title={<span>职业锚<br />测评报告</span>}
         subtitle="八种职业锚 —— 内心深处最不愿放弃的东西，决定什么样的努力能让你长久有干劲"
-        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["职业锚 Top2", rep.top2.map((t) => t.label).join(" · ")], ["报告日期", date ?? TODAY()]]}
+        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["职业锚 Top2", rep.top2.map((t) => t.label).join(" · ")], ["报告日期", date ?? "—"]]}
       />
       <OPage no={2} foot="EVALUATION REPORT · ANCHOR">
         <OPartTag>PART 1</OPartTag>
@@ -299,7 +297,7 @@ export function OliveMentalV2({ result, name, grade, date }: OliveBaseProps & { 
         klabel="EVALUATION REPORT · 心理健康测评"
         title={<span>心理健康<br />测评报告</span>}
         subtitle="情绪状态 · 压力感受 —— 照顾好心情，才有力气学习"
-        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["测评工具", "PHQ-9 · GAD-7"], ["报告日期", date ?? TODAY()]]}
+        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["测评工具", "PHQ-9 · GAD-7"], ["报告日期", date ?? "—"]]}
         note="本报告为状态参考，不构成医学诊断。如连续两周以上情绪低落或焦虑，请及时告知家长、老师或寻求专业帮助。"
       />
       <OPage no={2} foot="EVALUATION REPORT · MENTAL">
