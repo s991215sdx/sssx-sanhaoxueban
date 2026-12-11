@@ -22,6 +22,6 @@ describe("v303 移动端返回首页", () => {
   });
 
   it("版本号递增到 v303", () => {
-    expect(readFileSync("api/router.ts", "utf8")).toContain('const BUILD_TAG = "v305-2026-12-11"');
+    expect(readFileSync("api/router.ts", "utf8")).toContain('const BUILD_TAG = "v306-2026-12-11"');
   });
 });

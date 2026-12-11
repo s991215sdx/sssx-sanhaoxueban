@@ -1,9 +1,12 @@
 /**
- * v305 多元智能五项分年级施测：
- * - 新增「初一版」「高一版」两套题库（初中→初一认知水平、高中→高一认知水平）；
+ * v306 多元智能五项分年级施测（纯认知版）：
+ * - 初一/高一两套题库按认知复杂度与小学通用卷拉开区分（两步推理→三条件连锁、
+ *   8 位比对→10 位排序索引、单次旋转→组合旋转/路径计数），全部为纯认知题，
+ *   不依赖任何学科知识（不出现方程、集合、向量、三角、语病等课本考点）；
  * - multi5StageOfGrade 年级分流（初中三档→初一版、高中三档→高一版、小学/未知→通用版）；
  * - 历史「通用」卷与 v176 学段旧卷不受影响（旧结果按其存档 stage 还原）；
- * - profileRouter 下发与计分同口径走同一映射。
+ * - profileRouter 下发与计分同口径走同一映射；
+ * - 升学指导旧版头部真实测评日期（v304/v305 修复）回归锁定。
  */
 import { describe, it } from "vitest";
 import { readFileSync } from "fs";
@@ -39,7 +42,7 @@ function bankCheck(stage: string) {
   return qs;
 }
 
-describe("v305 初一/高一新题库结构", () => {
+describe("v306 初一/高一新题库结构（纯认知）", () => {
   it("初一版 40 题、每维 8 题、选项互不重复、答案下标合法", () => {
     bankCheck(MULTI5_STAGE_G7);
   });
@@ -63,21 +66,27 @@ describe("v305 初一/高一新题库结构", () => {
       }
     }
   });
-  it("难度校准：初一卷面向初一学科基础（负数/方程/平行线/坐标），高一卷面向高一（集合/函数/向量/概率/解析几何）", () => {
+  it("难度校准（v306 纯认知）：初一卷两步推理/真话假话/8 位比对/组合旋转，高一卷三条件连锁/10 位排序索引/路径计数，且两卷零学科知识", () => {
     const g7 = multi5QuestionsFor(MULTI5_STAGE_G7).map((q) => q.text).join("\n");
-    for (const kw of ["(-3)", "2x + 3", "同位角", "(-2, 3)", "对顶角"]) {
-      if (!g7.includes(kw)) throw new Error(`初一版缺标志性考点：${kw}`);
+    for (const kw of ["假话", "旋转 180°", "对折"]) {
+      if (!g7.includes(kw)) throw new Error(`初一版缺认知复杂度标志：${kw}`);
     }
-    if (g7.includes("集合") || g7.includes("向量") || g7.includes("sin")) throw new Error("初一版混入高中考点");
     const g10 = multi5QuestionsFor(MULTI5_STAGE_G10).map((q) => q.text).join("\n");
-    for (const kw of ["A ∩ B", "f(x)", "lg 2", "a · b", "sin 60", "概率", "倾斜角"]) {
-      if (!g10.includes(kw)) throw new Error(`高一版缺标志性考点：${kw}`);
+    for (const kw of ["只有一人说了真话", "从小到大排列", "对折"]) {
+      if (!g10.includes(kw)) throw new Error(`高一版缺认知复杂度标志：${kw}`);
     }
-    if (g10.includes("2x + 3 = 11")) throw new Error("高一版混入初一标志性题");
+    // 学科知识红线：两卷题干不得出现课本专属考点词（v233 定下的纯认知原则）
+    const BANNED = ["方程", "集合", "向量", "对顶角", "同位角", "象限", "倾斜角", "sin", "lg", "导数", "主谓", "宾语"];
+    for (const [stage, text] of [[MULTI5_STAGE_G7, g7], [MULTI5_STAGE_G10, g10]] as const) {
+      for (const kw of BANNED) {
+        if (text.includes(kw)) throw new Error(`${stage}版题干出现学科知识词：${kw}`);
+      }
+    }
+    if (!g10.includes("真话")) throw new Error("高一版缺真话假话推理标志");
   });
 });
 
-describe("v305 年级分流", () => {
+describe("v306 年级分流", () => {
   it("初中各年级→初一版，高中各年级→高一版，小学/未知→通用版", () => {
     const cases: [string | null | undefined, string][] = [
       ["初一", MULTI5_STAGE_G7],
@@ -125,9 +134,9 @@ describe("v305 年级分流", () => {
     if (!/multi5StageOfGrade\(profile\?\.grade\)[\s\S]{0,200}multi5QuestionsFor\(stage\)/.test(src))
       throw new Error("questions 未用分流 stage 取题");
   });
-  it("BUILD_TAG 为 v305-2026-12-11", () => {
+  it("BUILD_TAG 为 v306-2026-12-11", () => {
     const src = readFileSync("api/router.ts", "utf8");
-    if (!src.includes('const BUILD_TAG = "v305-2026-12-11"')) throw new Error("BUILD_TAG 未升到 v305");
+    if (!src.includes('const BUILD_TAG = "v306-2026-12-11"')) throw new Error("BUILD_TAG 未升到 v305");
   });
 });
 
