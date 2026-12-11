@@ -8,6 +8,7 @@
  *
  * 前后端共享：纯类型、纯数据、纯函数，不依赖服务端或 React。
  */
+import { stageOfGrade } from "./constants";
 
 export type Multi5Key = "reasoning" | "detail" | "number" | "verbal" | "spatial";
 
@@ -313,6 +314,122 @@ const BANK_COMMON: Record<Multi5Key, Multi5BankItem[]> = {
   ],
 };
 
+/**
+ * v305 初一版题库：面向七年级认知水平（有理数与负数运算、一元一次方程、
+ * 几何图形初步与平行线、初中语文成语与语病初步、较长信息比对、坐标与镜像）。
+ * 每维 8 题，与通用卷同结构、同计分口径；历史「通用」卷继续用于还原旧结果。
+ */
+const BANK_G7: Record<Multi5Key, Multi5BankItem[]> = {
+  reasoning: [
+    { text: "找规律填数：2，0，-2，-4，（ ）", options: ["-8", "-6", "-4", "-2"], answer: 1 },
+    { text: "找规律填数：2，5，10，17，26，（ ）", options: ["35", "36", "37", "38"], answer: 2 },
+    { text: "已知「所有的奇数都不能被 2 整除」，「15 是奇数」，那么可以推出（ ）", options: ["15 不能被 2 整除", "15 能被 2 整除", "所有不能被 2 整除的数都是奇数", "无法确定"], answer: 0 },
+    { text: "「如果两个角是对顶角，那么这两个角相等」。已知 ∠1 和 ∠2 是对顶角，那么（ ）", options: ["∠1 大于 ∠2", "∠1 ＝ ∠2", "∠1 与 ∠2 互补", "无法确定"], answer: 1 },
+    { text: "甲、乙、丙、丁四人赛跑：甲比乙先到，丙在乙之后到达，但又在丁之前到达。最后到达的是（ ）", options: ["甲", "乙", "丙", "丁"], answer: 3 },
+    { text: "「温度计」是用来「测量温度」的，如同「天平」是用来（ ）的", options: ["称量质量", "测量长度", "计算时间", "夹持物体"], answer: 0 },
+    { text: "某班共有 40 名学生，其中男生 25 名，由此可以推出（ ）", options: ["女生有 15 名", "女生比男生多", "男生占全班的 3/4", "无法确定女生人数"], answer: 0 },
+    { text: "「只有登记过的同学才能借阅图书」。已知小华借到了书，那么（ ）", options: ["小华登记过", "小华没有登记", "小华是图书管理员", "无法确定"], answer: 0 },
+  ],
+  detail: [
+    { text: "下面哪一组数字与「7402938156」完全相同？", options: ["7402938156", "7402398156", "7402938516", "7042938156"], answer: 0 },
+    { text: "在数字串「9696996696」中，数字 6 出现了（ ）次", options: ["4 次", "5 次", "6 次", "7 次"], answer: 1 },
+    { text: "下列词语中没有错别字的一项是（ ）", options: ["再接再励", "变本加厉", "谈笑风声", "世外桃园"], answer: 1 },
+    { text: "「他高兴___跳了起来」中应填入（ ）", options: ["的", "地", "得", "着"], answer: 1 },
+    { text: "下列英语单词拼写正确的一项是（ ）", options: ["enviroment", "environment", "envirnment", "envirement"], answer: 1 },
+    { text: "下列诗句与「海内存知己，天涯若比邻」完全相同的一项是（ ）", options: ["海内存知己，天涯若比邻", "海内存知已，天涯若比邻", "海内存知己，天涯若比粼", "海内存知己，天崖若比邻"], answer: 0 },
+    { text: "下列词语与「江山代有才人出，各领风骚数百年」完全相同的一项是（ ）", options: ["江山代有才人出，各领风骚数百年", "江山代有人才出，各领风骚数百年", "江山代有才人出，各领风搔数百年", "江山带代有才人出，各领风骚数百年"], answer: 0 },
+    { text: "「我的同桌小明是个爱读书的人，他的书包里每天都装着一本课外书」这句话中，「书」字一共出现了（ ）次", options: ["2 次", "3 次", "4 次", "5 次"], answer: 1 },
+  ],
+  number: [
+    { text: "(-3) + 5 = （ ）", options: ["-2", "2", "8", "-8"], answer: 1 },
+    { text: "(-2) × 3 = （ ）", options: ["6", "-6", "-5", "5"], answer: 1 },
+    { text: "1/2 - 1/3 = （ ）", options: ["1/6", "1/5", "2/5", "5/6"], answer: 0 },
+    { text: "解方程 2x + 3 = 11，得 x = （ ）", options: ["3", "4", "5", "7"], answer: 1 },
+    { text: "某班 50 人，男生占 40%，男生有（ ）人", options: ["15 人", "20 人", "25 人", "30 人"], answer: 1 },
+    { text: "|-5| + 3 = （ ）", options: ["-2", "2", "8", "5"], answer: 2 },
+    { text: "一件商品原价 120 元，先涨价 10% 再降价 10%，现价是（ ）", options: ["120 元", "118.8 元", "119 元", "121 元"], answer: 1 },
+    { text: "3/4 ÷ 1/8 = （ ）", options: ["3/32", "1/6", "6", "3/4"], answer: 2 },
+  ],
+  verbal: [
+    { text: "「精益求精」中「益」的意思是（ ）", options: ["好处", "更加", "增加", "利益"], answer: 1 },
+    { text: "下列句子中成语使用恰当的一项是（ ）", options: ["他上课总是全神贯注，从不走神。", "他做事拖泥带水，效率极高。", "这部恐怖片让观众忍俊不禁。", "他的演讲夸夸其谈，令大家十分佩服。"], answer: 0 },
+    { text: "「预料」与下列哪个词意思最接近（ ）", options: ["预测", "预防", "预感", "预算"], answer: 0 },
+    { text: "「随着」最接近的意思是（ ）", options: ["跟随", "追赶", "顺从", "迎接"], answer: 0 },
+    { text: "「我们既要看到成绩，___要看到不足。」中应填入（ ）", options: ["又", "才", "再", "却"], answer: 0 },
+    { text: "「慷慨」的反义词是（ ）", options: ["吝啬", "豪爽", "大方", "激昂"], answer: 0 },
+    { text: "「这篇文章的结尾意味深长」中「意味深长」的意思是（ ）", options: ["味道很好闻", "含义深刻，耐人寻味", "篇幅很长", "感情很激动"], answer: 1 },
+    { text: "下列词语中，感情色彩与其他三个不同的是（ ）", options: ["鼓励", "怂恿", "鼓舞", "激励"], answer: 1 },
+  ],
+  spatial: [
+    { text: "一个箭头指向左方，把它顺时针旋转 90° 后，箭头指向（ ）", options: ["上方", "下方", "左方", "右方"], answer: 0 },
+    { text: "正方体的表面展开图一共有（ ）种不同形状", options: ["8 种", "9 种", "10 种", "11 种"], answer: 3 },
+    { text: "你面向西北方站立，你的背后是（ ）方向", options: ["东北", "东南", "西南", "正南"], answer: 1 },
+    { text: "从正面平视一个圆锥体，看到的形状是（ ）", options: ["圆形", "三角形", "长方形", "梯形"], answer: 1 },
+    { text: "直线 a、b 被直线 c 所截，一对同位角相等，那么直线 a 与 b（ ）", options: ["平行", "垂直", "相交但不垂直", "无法确定"], answer: 0 },
+    { text: "点 P(-2, 3) 在平面直角坐标系的第（ ）象限", options: ["一", "二", "三", "四"], answer: 1 },
+    { text: "把点 A(2, 1) 向右平移 3 个单位长度，得到的点坐标是（ ）", options: ["(5, 1)", "(-1, 1)", "(2, 4)", "(5, -2)"], answer: 0 },
+    { text: "从镜子里看钟面显示 2:30，实际时间是（ ）", options: ["9:30", "10:30", "3:30", "5:30"], answer: 0 },
+  ],
+};
+
+/**
+ * v305 高一版题库：面向十年级认知水平（集合运算与逻辑、函数与指对数、
+ * 三角与向量、数列与古典概型、立体与解析几何初步、高中语文成语语病与谦敬辞）。
+ * 每维 8 题；历史「通用」卷继续用于还原旧结果。
+ */
+const BANK_G10: Record<Multi5Key, Multi5BankItem[]> = {
+  reasoning: [
+    { text: "已知集合 A = {1, 2, 3}，B = {2, 3, 4}，则 A ∩ B = （ ）", options: ["{1, 4}", "{2, 3}", "{1, 2, 3, 4}", "∅"], answer: 1 },
+    { text: "命题「所有直角都相等」的否定是（ ）", options: ["所有直角都不相等", "存在一个直角不相等", "直角都互补", "无法否定"], answer: 1 },
+    { text: "找规律填数：2，3，5，9，17，33，（ ）", options: ["63", "64", "65", "66"], answer: 2 },
+    { text: "「如果 x ＞ 2，那么 x² ＞ 4」。已知 x² ≤ 4，那么（ ）", options: ["x ＞ 2", "x ≤ 2", "x ＝ 2", "x ＜ 0"], answer: 1 },
+    { text: "「x = 1」是「x² = 1」的（ ）", options: ["充分不必要条件", "必要不充分条件", "充要条件", "既不充分也不必要条件"], answer: 0 },
+    { text: "「如果甲是班长，那么乙是学习委员」；已知乙不是学习委员，那么（ ）", options: ["甲是班长", "甲不是班长", "乙是班长", "无法确定"], answer: 1 },
+    { text: "「等差数列」有「等差中项」，如同「等比数列」有（ ）", options: ["等比中项", "公比", "中位数", "平均数"], answer: 0 },
+    { text: "某校高一共有 800 名学生，参加数学社团的有 200 名，参加物理社团的有 150 名，两个社团都参加的有 50 名。参加社团的学生一共有（ ）名", options: ["300", "350", "400", "250"], answer: 0 },
+  ],
+  detail: [
+    { text: "下面哪一组数字与「3075812946」完全相同？", options: ["3075812946", "3075182946", "3075812496", "3705812946"], answer: 0 },
+    { text: "在数字串「2525525525」中，数字 5 出现了（ ）次", options: ["5 次", "6 次", "7 次", "4 次"], answer: 1 },
+    { text: "下列词语中没有错别字的一项是（ ）", options: ["按部就班", "按步就班", "安部就班", "按步就搬"], answer: 0 },
+    { text: "「差强人意」中「差」的意思是（ ）", options: ["不好", "差别", "稍微、大致", "错误"], answer: 2 },
+    { text: "下列各句中，没有语病的一项是（ ）", options: ["通过开展这次活动，使同学们的团队意识增强了。", "能否取得好成绩，关键在于坚持不懈的努力。", "他不仅学习好，而且乐于助人，深受大家欢迎。", "为了防止这类事故不再发生，学校加强了管理。"], answer: 2 },
+    { text: "下列英语单词拼写正确的一项是（ ）", options: ["accomodate", "accommodate", "acommodate", "accommadate"], answer: 1 },
+    { text: "下列诗句与「沉舟侧畔千帆过，病树前头万木春」完全相同的一项是（ ）", options: ["沉舟侧畔千帆过，病树前头万木春", "沉舟侧板千帆过，病树前头万木春", "沉舟侧畔千帆过，病树前头万木村", "陈舟侧畔千帆过，病树前头万木春"], answer: 0 },
+    { text: "「读书破万卷，下笔如有神」这联诗句中，「万」字出现了（ ）次", options: ["1 次", "2 次", "3 次", "4 次"], answer: 0 },
+  ],
+  number: [
+    { text: "已知集合 M = {x | x² = 4}，则 M = （ ）", options: ["{2}", "{-2}", "{-2, 2}", "{4}"], answer: 2 },
+    { text: "2³ × 2⁴ = （ ）", options: ["64", "128", "256", "16"], answer: 1 },
+    { text: "lg 2 + lg 5 = （ ）", options: ["lg 7", "1", "10", "lg 3.5"], answer: 1 },
+    { text: "已知 f(x) = 2x + 1，则 f(3) = （ ）", options: ["6", "7", "8", "9"], answer: 1 },
+    { text: "等差数列 3，7，11，15，… 的第 6 项是（ ）", options: ["19", "22", "23", "27"], answer: 2 },
+    { text: "向量 a = (1, 2)，向量 b = (3, -2)，则 a · b = （ ）", options: ["(4, 0)", "-1", "1", "(3, -4)"], answer: 1 },
+    { text: "sin 60° = （ ）", options: ["1/2", "√2/2", "√3/2", "1"], answer: 2 },
+    { text: "袋中有 3 个红球和 2 个白球，搅匀后任取 1 个，取到红球的概率是（ ）", options: ["1/3", "2/5", "3/5", "1/2"], answer: 2 },
+  ],
+  verbal: [
+    { text: "下列句子中成语使用恰当的一项是（ ）", options: ["面对同学的请教，他不胜其烦地耐心讲解。", "这部小说情节跌宕起伏，引人入胜。", "他上课总是迟到，老师对此津津乐道。", "对于这些民间艺人，我们应当侧目而视。"], answer: 1 },
+    { text: "「首当其冲」的意思是（ ）", options: ["冲在最前面", "最先受到攻击或遭遇灾难", "首先接受任务", "起主导作用"], answer: 1 },
+    { text: "下列词语中，与「制约」意思最接近的是（ ）", options: ["限制", "控制", "阻止", "制衡"], answer: 0 },
+    { text: "与「商榷」意思最接近的是（ ）", options: ["商讨", "决定", "嘲笑", "忽略"], answer: 0 },
+    { text: "「他这种拾金不昧的行为，值得大家___。」中应填入（ ）", options: ["效仿", "照搬", "抄袭", "挪用"], answer: 0 },
+    { text: "下列谦辞、敬辞使用恰当的一项是（ ）", options: ["拙作一篇，敬请斧正。", "你的大作我已拜读，请惠存。", "我家父身体硬朗，不劳挂念。", "我一定莅临贵校参观。"], answer: 0 },
+    { text: "下列词语中，感情色彩与其他三个不同的是（ ）", options: ["慷慨", "吝啬", "小气", "抠门"], answer: 0 },
+    { text: "「破釜沉舟」与下列哪个成语的结构最相近（ ）", options: ["卧薪尝胆", "一鼓作气", "画蛇添足", "守株待兔"], answer: 0 },
+  ],
+  spatial: [
+    { text: "用一个平面去截圆柱，截面不可能是（ ）", options: ["圆", "长方形", "椭圆", "梯形"], answer: 3 },
+    { text: "直线 y = 2x 的图象经过第（ ）象限", options: ["一、二", "一、三", "二、四", "一、四"], answer: 1 },
+    { text: "点 (3, -4) 到原点的距离是（ ）", options: ["1", "5", "7", "25"], answer: 1 },
+    { text: "圆 x² + y² = 9 的半径是（ ）", options: ["3", "6", "9", "81"], answer: 0 },
+    { text: "把点 A(1, 2) 绕原点顺时针旋转 90°，得到的点坐标是（ ）", options: ["(2, -1)", "(-2, 1)", "(-1, 2)", "(1, -2)"], answer: 0 },
+    { text: "正方体的体对角线长度是棱长的（ ）倍", options: ["√2", "√3", "2", "3"], answer: 1 },
+    { text: "圆柱的轴截面（经过轴的截面）形状是（ ）", options: ["圆形", "长方形", "三角形", "梯形"], answer: 1 },
+    { text: "直线 y = -x + 2 的倾斜角是（ ）", options: ["45°", "90°", "135°", "150°"], answer: 2 },
+  ],
+};
+
 /** 多元智能五项施测学段。 */
 export const MULTI5_STAGES = ["小学", "初中", "高中"] as const;
 export type Multi5Stage = (typeof MULTI5_STAGES)[number];
@@ -320,12 +437,30 @@ export type Multi5Stage = (typeof MULTI5_STAGES)[number];
 /** v233 通用版标记：新施测一律使用通用卷，历史学段卷仅用于还原旧结果。 */
 export const MULTI5_COMMON_STAGE = "通用";
 
+/** v305 初一版/高一版标记：初中生按初一认知水平施测，高中生按高一认知水平施测。 */
+export const MULTI5_STAGE_G7 = "初一";
+export const MULTI5_STAGE_G10 = "高一";
+
+/**
+ * v305 按学生档案年级分流施测版本：初中（初一/初二/初三）→ 初一版，
+ * 高中（高一/高二/高三）→ 高一版；小学与未知年级继续走通用卷。
+ * 新作答按分流版本计分并存档，历史结果仍按其存档 stage 还原对应题库。
+ */
+export function multi5StageOfGrade(grade: string | null | undefined): string {
+  const stage = stageOfGrade(grade ?? "");
+  if (stage === "初中") return MULTI5_STAGE_G7;
+  if (stage === "高中") return MULTI5_STAGE_G10;
+  return MULTI5_COMMON_STAGE;
+}
+
 /**
  * 按学段取题库：v233 起 "通用" 走通用卷（新施测统一口径）；
- * 小学/初中/高中仍返回旧卷（历史结果按作答时版本还原答题明细）。
+ * v305 起 "初一"/"高一" 走对应新卷；小学/初中/高中仍返回旧卷（历史结果按作答时版本还原答题明细）。
  */
 export function multi5QuestionsFor(stage: string | null | undefined): Multi5Question[] {
   if (stage === MULTI5_COMMON_STAGE) return bankToQuestions(BANK_COMMON);
+  if (stage === MULTI5_STAGE_G7) return bankToQuestions(BANK_G7);
+  if (stage === MULTI5_STAGE_G10) return bankToQuestions(BANK_G10);
   const bank = BANKS[(stage as Multi5Stage) ?? "初中"] ?? BANK_JUNIOR;
   return bankToQuestions(bank);
 }
@@ -421,8 +556,8 @@ export function scoreMulti5For(stage: string | null | undefined, answers: number
     dontKnow: dontKnow[key],
   }));
   const stageLabel =
-    stage === MULTI5_COMMON_STAGE
-      ? MULTI5_COMMON_STAGE
+    stage === MULTI5_COMMON_STAGE || stage === MULTI5_STAGE_G7 || stage === MULTI5_STAGE_G10
+      ? stage
       : (MULTI5_STAGES as readonly string[]).includes(stage ?? "")
         ? (stage as Multi5Stage)
         : "初中";

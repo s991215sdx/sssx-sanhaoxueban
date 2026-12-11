@@ -38,6 +38,6 @@ describe("v304 测评报告真实日期接线", () => {
   });
 
   it("发布版本号为 v304", () => {
-    expect(read("api/router.ts")).toContain('const BUILD_TAG = "v304-2026-12-11"');
+    expect(read("api/router.ts")).toContain('const BUILD_TAG = "v305-2026-12-11"');
   });
 });

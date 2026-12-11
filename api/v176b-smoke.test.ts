@@ -33,8 +33,8 @@ describe("v176 学员详情带出学科四维", () => {
 });
 
 describe("v176 多元智能五项学段分卷", () => {
-  it("三套题库各 40 题、每维 8 题、答案下标合法", () => {
-    for (const stage of MULTI5_STAGES) {
+  it("各套题库各 40 题、每维 8 题、答案下标合法", () => {
+    for (const stage of [...MULTI5_STAGES, "通用", "初一", "高一"]) {
       const qs = multi5QuestionsFor(stage);
       if (qs.length !== 40) throw new Error(`${stage}版题数 ${qs.length} ≠ 40`);
       for (const dim of ["reasoning", "detail", "number", "verbal", "spatial"] as const) {
@@ -53,9 +53,11 @@ describe("v176 多元智能五项学段分卷", () => {
     if (r.overall !== 100 || r.carefulIndex !== 100) throw new Error("全对未得满分");
     if (r.stage !== "小学") throw new Error("结果缺学段标记");
   });
-  it("后端按通用版下发与计分（v233 起统一通用卷，历史学段卷仅还原旧结果）", () => {
-    const src = readFileSync("api/profileRouter.ts", "utf-8");
-    if (!/case "multi5": \{[\s\S]{0,300}MULTI5_COMMON_STAGE/.test(src)) throw new Error("questions 未按通用版下发");
-    if (!/scoreMulti5For\(stage, input\.answers(, input\.times)?\)/.test(src)) throw new Error("submit 未按通用版计分");
+  it("后端按年级分流下发与计分（v305 起初中→初一版、高中→高一版；v233 起小学/未知走通用卷）", () => {
+    const src = readFileSync("api/profileRouter.ts", "utf8");
+    if (!/case "multi5": \{[\s\S]{0,400}multi5StageOfGrade\(profile\?\.grade\)/.test(src))
+      throw new Error("questions 未按年级分流下发");
+    if (!/multi5StageOfGrade\(multi5Profile\?\.grade\)/.test(src)) throw new Error("submit 未按年级分流计分");
+    if (!/scoreMulti5For\(stage, input\.answers, input\.times\)/.test(src)) throw new Error("submit 未按分流 stage 计分");
   });
 });

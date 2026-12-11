@@ -85,7 +85,7 @@ import {
 } from "@contracts/passCode";
 import { env } from "./lib/env";
 import { completedRecordsForStudent } from "@contracts/reportCompletion";
-import { MULTI5_QUESTIONS, MULTI5_COMMON_STAGE, multi5QuestionsFor, scoreMulti5For, toMulti5Public, type Multi5PublicQuestion, type Multi5Result } from "@contracts/multi5";
+import { MULTI5_QUESTIONS, multi5QuestionsFor, multi5StageOfGrade, scoreMulti5For, toMulti5Public, type Multi5PublicQuestion, type Multi5Result } from "@contracts/multi5";
 import { ANCHOR_RATINGS, scoreAnchor, type AnchorResult } from "@contracts/careerAnchor";
 import { HOLLAND_RATINGS, scoreHolland, type HollandResult } from "@contracts/holland";
 import {
@@ -548,12 +548,15 @@ async function paperFor(
     case "multi":
       return { kind: "multi", ratings: MULTI_RATINGS };
     case "multi5": {
-      // v233：统一通用版卷（不依赖学科知识，各学段同卷通用）；客观题剔除答案并附加「这题我不会」选项
+      // v233：客观题剔除答案并附加「这题我不会」选项；v305：按学生档案年级分流——
+      // 初中→初一版、高中→高一版（学科化命题、匹配认知水平），小学/未知年级继续通用卷。
+      const profile = await getProfile(userId);
+      const stage = multi5StageOfGrade(profile?.grade);
       return {
         kind: "multi5",
-        stage: MULTI5_COMMON_STAGE,
-        stageLabel: "通用版",
-        questions: multi5QuestionsFor(MULTI5_COMMON_STAGE).map(toMulti5Public),
+        stage,
+        stageLabel: `${stage}版`,
+        questions: multi5QuestionsFor(stage).map(toMulti5Public),
       };
     }
     case "anchor":
@@ -703,9 +706,12 @@ async function applySubmission(
     const result: MultiResult = scoreMulti(input.answers);
     outcome = { kind: "multi", result };
   } else if (input.kind === "multi5") {
-    // v233：通用版卷统一计分；原始作答包一层版本存储（e3 的 { stage, ratings } 同款做法），供答题明细/打印还原对应题库
+    // v233/v305：按学生档案年级分流取卷（初中→初一版、高中→高一版、其余通用版），
+    // 同一映射在 questions 下发与 submit 计分两处保持一致，保证题与评分同源；
+    // 原始作答包一层版本存储（e3 的 { stage, ratings } 同款做法），供答题明细/打印还原对应题库
     // v234：逐题作答秒数一并存入并参与计分（答对题按时间系数加权，无计时按系数 1）
-    const stage = MULTI5_COMMON_STAGE;
+    const [multi5Profile] = await db.select({ grade: studentProfile.grade }).from(studentProfile).where(eq(studentProfile.userId, userId)).limit(1);
+    const stage = multi5StageOfGrade(multi5Profile?.grade);
     const result: Multi5Result = scoreMulti5For(stage, input.answers, input.times);
     outcome = { kind: "multi5", result };
     input = { ...input, answers: { stage, picks: input.answers, times: input.times } as unknown as number[] };
