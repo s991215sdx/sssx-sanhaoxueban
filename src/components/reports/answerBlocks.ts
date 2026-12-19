@@ -272,17 +272,22 @@ export function buildAnswerBlocks(raw: RawAnswer[], kinds?: string[]): AnswerBlo
       blocks.push({
         key: "multi5",
         title: `多元智能五项（客观题${stage ? ` · ${stage}版` : ""}）· ${a.length} 题（${date}）`,
-        note: "客观作答；红色为答错的题，括号内为正确选项。",
+        note: "客观作答；红色为答错的题；为你选的选项及内容，括号内为正确选项及内容。",
         rows: QS.map((q, i) => {
           const v = a[i];
           const letters = ["A", "B", "C", "D"];
           // v233：下标 4 = 「这题我不会」，不计对不计错、不着红色
           if (v === 4) return { no: q.no, text: q.text, ans: "这题我不会", bad: false };
           const ok = v === q.answer;
+          // v307：答案项展示所选选项内容，答错时括号内附正确选项及内容
+          const opt = (idx: number) => q.options[idx] ?? "";
           return {
             no: q.no,
             text: q.text,
-            ans: v != null ? `${letters[v]}${ok ? "" : `（正确：${letters[q.answer]}）`}` : "未答",
+            ans:
+              v != null
+                ? `${letters[v]} · ${opt(v)}${ok ? "" : `（正确：${letters[q.answer]} · ${opt(q.answer)}）`}`
+                : "未答",
             bad: !ok,
           };
         }),
