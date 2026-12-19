@@ -1,19 +1,20 @@
 /**
- * v306 多元智能五项分年级施测（纯认知版）：
- * - 初一/高一两套题库按认知复杂度与小学通用卷拉开区分（两步推理→三条件连锁、
- *   8 位比对→10 位排序索引、单次旋转→组合旋转/路径计数），全部为纯认知题，
- *   不依赖任何学科知识（不出现方程、集合、向量、三角、语病等课本考点）；
- * - multi5StageOfGrade 年级分流（初中三档→初一版、高中三档→高一版、小学/未知→通用版）；
- * - 历史「通用」卷与 v176 学段旧卷不受影响（旧结果按其存档 stage 还原）；
- * - profileRouter 下发与计分同口径走同一映射；
- * - 升学指导旧版头部真实测评日期（v304/v305 修复）回归锁定。
+ * v308 多元智能题库版本化：
+ * - v307 降难度卷为现行 V2（新用户新测用它）；v305/v306 旧卷归档为 V1，
+ *   仅用于还原该期间作答的历史记录，杜绝新旧卷混显（陈欣蕾场景回归）；
+ * - 新作答存档带 bankVer，报告答题明细按 multi5QuestionsForVersion 还原；
+ * - 历史「通用」卷与 v176 学段旧卷不受影响；
+ * - profileRouter 下发/计分/存档同口径。
  */
 import { describe, it } from "vitest";
 import { readFileSync } from "fs";
 import {
+  MULTI5_BANK_V1,
+  MULTI5_BANK_V2,
   MULTI5_DIM_ORDER,
   MULTI5_DONT_KNOW,
   multi5QuestionsFor,
+  multi5QuestionsForVersion,
   multi5StageOfGrade,
   scoreMulti5For,
   toMulti5Public,
@@ -42,7 +43,7 @@ function bankCheck(stage: string) {
   return qs;
 }
 
-describe("v306 初一/高一新题库结构（纯认知）", () => {
+describe("v308 初一/高一现行题库结构（纯认知·降难度）", () => {
   it("初一版 40 题、每维 8 题、选项互不重复、答案下标合法", () => {
     bankCheck(MULTI5_STAGE_G7);
   });
@@ -66,13 +67,13 @@ describe("v306 初一/高一新题库结构（纯认知）", () => {
       }
     }
   });
-  it("难度校准（v306 纯认知）：初一卷两步推理/真话假话/8 位比对/组合旋转，高一卷三条件连锁/10 位排序索引/路径计数，且两卷零学科知识", () => {
+  it("难度校准（v307 纯认知·降难度）：初一卷 1 步推理/生活用词/单次旋转，高一卷否定改写/4 位排序索引/可抵消旋转，且两卷零学科知识", () => {
     const g7 = multi5QuestionsFor(MULTI5_STAGE_G7).map((q) => q.text).join("\n");
-    for (const kw of ["假话", "旋转 180°", "对折"]) {
+    for (const kw of ["逆时针旋转 90°", "对折", "镜子里看钟面"]) {
       if (!g7.includes(kw)) throw new Error(`初一版缺认知复杂度标志：${kw}`);
     }
     const g10 = multi5QuestionsFor(MULTI5_STAGE_G10).map((q) => q.text).join("\n");
-    for (const kw of ["只有一人说了真话", "从小到大排列", "对折"]) {
+    for (const kw of ["并非所有", "从小到大排列", "对折三次"]) {
       if (!g10.includes(kw)) throw new Error(`高一版缺认知复杂度标志：${kw}`);
     }
     // 学科知识红线：两卷题干不得出现课本专属考点词（v233 定下的纯认知原则）
@@ -82,11 +83,63 @@ describe("v306 初一/高一新题库结构（纯认知）", () => {
         if (text.includes(kw)) throw new Error(`${stage}版题干出现学科知识词：${kw}`);
       }
     }
-    if (!g10.includes("真话")) throw new Error("高一版缺真话假话推理标志");
+    if (!g10.includes("真话") && !g10.includes("并非")) throw new Error("高一版缺逻辑改写类标志");
+  });
+  it("报告答题明细展示所选选项内容及正确选项内容（v307/v308）", () => {
+    const src = readFileSync("src/components/reports/answerBlocks.ts", "utf8");
+    if (!src.includes("（正确：${letters[q.answer]} · ${opt(q.answer)}）"))
+      throw new Error("multi5 答题明细未展示所选/正确选项内容");
+    if (src.includes("ans: v != null ? `${letters[v]}${ok")) throw new Error("multi5 答题明细仍只显示字母");
   });
 });
 
-describe("v306 年级分流", () => {
+describe("v308 题库版本化（历史记录按其作答版本还原，新旧不混显）", () => {
+  it("V1 归档卷可用且与现行 V2 题面不同（初一）", () => {
+    const v1 = multi5QuestionsForVersion(MULTI5_STAGE_G7, MULTI5_BANK_V1).map((q) => q.text).join("\n");
+    for (const kw of ["找规律填数：3，7，15，31", "一个说真话", "旋转 180°"]) {
+      if (!v1.includes(kw)) throw new Error(`V1 初一卷缺旧题标志：${kw}`);
+    }
+    const v2 = multi5QuestionsForVersion(MULTI5_STAGE_G7, MULTI5_BANK_V2).map((q) => q.text).join("\n");
+    if (v2.includes("找规律填数：3，7，15，31")) throw new Error("现行 V2 初一卷混入 V1 旧题");
+    if (v1 === v2) throw new Error("V1/V2 初一卷题面相同，版本化失效");
+  });
+  it("V1 归档卷可用且与现行 V2 题面不同（高一）", () => {
+    const v1 = multi5QuestionsForVersion(MULTI5_STAGE_G10, MULTI5_BANK_V1).map((q) => q.text).join("\n");
+    if (!v1.includes("找规律填数：2，3，7，16，32，57")) throw new Error("V1 高一卷缺旧题标志");
+    const v2 = multi5QuestionsForVersion(MULTI5_STAGE_G10, MULTI5_BANK_V2).map((q) => q.text).join("\n");
+    if (v2.includes("找规律填数：2，3，7，16，32，57")) throw new Error("现行 V2 高一卷混入 V1 旧题");
+  });
+  it("未带 bankVer 的历史「初一/高一」记录按 V1 旧卷还原（陈欣蕾回归）", () => {
+    // answerBlocks 现状：raw.bankVer 为 undefined 时调 multi5QuestionsForVersion(stage, undefined) → 初一/高一落到 V1
+    const g7 = multi5QuestionsForVersion(MULTI5_STAGE_G7, undefined).map((q) => q.text).join("\n");
+    if (!g7.includes("找规律填数：3，7，15，31")) throw new Error("历史初一记录未按 V1 还原");
+    const g10 = multi5QuestionsForVersion(MULTI5_STAGE_G10, null).map((q) => q.text).join("\n");
+    if (!g10.includes("找规律填数：2，3，7，16，32，57")) throw new Error("历史高一记录未按 V1 还原");
+    // 通用卷不受版本化影响
+    const common = multi5QuestionsForVersion(MULTI5_COMMON_STAGE, MULTI5_BANK_V1).map((q) => q.text).join("\n");
+    const commonNow = multi5QuestionsFor(MULTI5_COMMON_STAGE).map((q) => q.text).join("\n");
+    if (common !== commonNow) throw new Error("通用卷不应受 bankVer 影响");
+  });
+  it("V1/V2 计分口径一致（满分 100、perDim 8 题）", () => {
+    for (const stage of [MULTI5_STAGE_G7, MULTI5_STAGE_G10]) {
+      for (const ver of [MULTI5_BANK_V1, MULTI5_BANK_V2]) {
+        const qs = multi5QuestionsForVersion(stage, ver);
+        const r = scoreMulti5For(stage, qs.map((q) => q.answer), undefined, ver);
+        if (r.overall !== 100) throw new Error(`${stage} V${ver} 全对未满分`);
+      }
+    }
+  });
+  it("profileRouter 存档带 bankVer、answerBlocks 按版本取题", () => {
+    const src = readFileSync("api/profileRouter.ts", "utf8");
+    if (!/answers: \{ stage, bankVer: MULTI5_BANK_VER, picks: input\.answers, times: input\.times \}/.test(src))
+      throw new Error("multi5 存档未写入 bankVer");
+    const blk = readFileSync("src/components/reports/answerBlocks.ts", "utf8");
+    if (!blk.includes("multi5QuestionsForVersion(stage ?? null, bankVer)")) throw new Error("答题明细未按存档版本取题");
+    if (!/bankVer\?: number/.test(blk)) throw new Error("answerBlocks 未读取存档 bankVer");
+  });
+});
+
+describe("v308 年级分流", () => {
   it("初中各年级→初一版，高中各年级→高一版，小学/未知→通用版", () => {
     const cases: [string | null | undefined, string][] = [
       ["初一", MULTI5_STAGE_G7],
@@ -134,9 +187,9 @@ describe("v306 年级分流", () => {
     if (!/multi5StageOfGrade\(profile\?\.grade\)[\s\S]{0,200}multi5QuestionsFor\(stage\)/.test(src))
       throw new Error("questions 未用分流 stage 取题");
   });
-  it("BUILD_TAG 为 v306-2026-12-11", () => {
+  it("BUILD_TAG 为 v308-2026-12-19", () => {
     const src = readFileSync("api/router.ts", "utf8");
-    if (!src.includes('const BUILD_TAG = "v306-2026-12-11"')) throw new Error("BUILD_TAG 未升到 v305");
+    if (!src.includes('const BUILD_TAG = "v308-2026-12-19"')) throw new Error("BUILD_TAG 未升到 v305");
   });
 });
 
