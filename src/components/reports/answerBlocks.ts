@@ -31,7 +31,7 @@ import {
   E3V37P_MIRROR_QUESTIONS,
   E3V37P_MIRROR_HINTS,
 } from "@contracts/e3v37Parent";
-import { multi5QuestionsFor } from "@contracts/multi5";
+import { multi5QuestionsForVersion } from "@contracts/multi5";
 import { ANCHOR_RATINGS } from "@contracts/careerAnchor";
 import { HOLLAND_RATINGS } from "@contracts/holland";
 import {
@@ -265,10 +265,12 @@ export function buildAnswerBlocks(raw: RawAnswer[], kinds?: string[]): AnswerBlo
       });
     } else if (r.kind === "multi5" && (Array.isArray(r.answers) || (r.answers && typeof r.answers === "object" && Array.isArray((r.answers as { picks?: unknown }).picks)))) {
       // v176：新作答存 { stage, picks }（学段版题库），旧记录为纯数组（初中版）
-      const raw = r.answers as number[] | { stage?: string; picks: number[] };
+      // v308：{ stage, bankVer, picks }——答题明细按存档版本还原题面（历史「初一/高一」无 bankVer 按 V1 旧卷）
+      const raw = r.answers as number[] | { stage?: string; bankVer?: number; picks: number[] };
       const stage = Array.isArray(raw) ? undefined : raw.stage;
+      const bankVer = Array.isArray(raw) ? undefined : raw.bankVer;
       const a = Array.isArray(raw) ? raw : raw.picks;
-      const QS = multi5QuestionsFor(stage ?? null);
+      const QS = multi5QuestionsForVersion(stage ?? null, bankVer);
       blocks.push({
         key: "multi5",
         title: `多元智能五项（客观题${stage ? ` · ${stage}版` : ""}）· ${a.length} 题（${date}）`,
