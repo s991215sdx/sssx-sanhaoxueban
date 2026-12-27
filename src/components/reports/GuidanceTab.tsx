@@ -16,6 +16,7 @@ import { stageOfGrade } from "@contracts/constants";
 import { MULTI5_DIM_LABEL } from "@contracts/multi5";
 import type { Multi5Key } from "@contracts/multi5";
 import type { AcademicsData } from "@contracts/academics";
+import { latestAssessmentDate } from "@/lib/assessmentDate";
 
 const QUADRANT_STYLE: Record<string, { chip: string; bar: string }> = {
   优势学科: { chip: "border-lime/60 bg-lime-pale/70 text-olive", bar: "bg-lime" },
@@ -146,10 +147,10 @@ export default function GuidanceTab({
   /* v181：升学指导报告各大项默认折叠（基本数据留在标题行，详细内容点开再看）。 */
   const doneCnt = g.overview.filter((o) => o.status === "done").length;
 
-  /* V84：报告封面信息（样例报告封面：编号/姓名/日期）。 */
+  /* V84：报告封面信息（样例报告封面：编号/姓名/日期）。
+     v305：日期改为最近一次真实测评时间，不再随查看日期变化。 */
   const reportNo = reportNoOf(profile?.name, profile?.grade);
-  const today = new Date();
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const assessedDate = latestAssessmentDate(data?.raw ?? [], ["e3", "mbti", "disc", "multi5", "anchor", "holland", "subject", "subject4d"]);
 
   /* ---- 渲染块（纯 JSX 返回，内部不用 hook，可安全条件调用） ---- */
 
@@ -1078,7 +1079,7 @@ export default function GuidanceTab({
           <span className="flex items-center gap-1"><CalendarDays size={12} /> 报告编号 {reportNo}</span>
           {profile?.name && <span>学生：{profile.name}</span>}
           {profile?.grade && <span>年级：{profile.grade}</span>}
-          <span>生成日期：{todayStr}</span>
+          <span>测评日期：{assessedDate ?? "—"}</span>
         </div>
       </div>
 

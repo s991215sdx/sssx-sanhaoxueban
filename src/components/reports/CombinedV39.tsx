@@ -27,6 +27,8 @@ import type { RawAnswer } from "@/components/reports/answerBlocks";
 export type CombinedV39Props = {
   name: string;
   grade?: string | null;
+  /** 本次 E3 结果的真实提交日期，由 ReportView 从原始记录读取。 */
+  date?: string;
   e3: E3V37Result;
   /** E3 原始作答：学科快扫（学习成绩卡）+ 答题明细折叠。 */
   raw?: RawAnswer[];
@@ -269,7 +271,7 @@ function TotalRow({ label, value }: { label: string; value: number }) {
 const levelColor = (s: number) => E3V37_LEVEL_STYLE[e3v37Level(s)].bar;
 
 export default function CombinedV39Report({
-  name, grade, e3, raw, academics, mbti, disc, holland, anchor, multi5,
+  name, grade, date, e3, raw, academics, mbti, disc, holland, anchor, multi5,
   mental, mentalSdq, mentalPa, mentalScl90, subject, firstScoreRecord, onReveal,
 }: CombinedV39Props) {
   /* ---------- 数据加工（呈现层重归组，题库计分零改动） ---------- */
@@ -594,7 +596,7 @@ export default function CombinedV39Report({
             <span className="text-olive-mute">姓　　名</span><span className="font-semibold text-olive">{name || "—"}</span>
             <span className="text-olive-mute">年　　级</span><span className="font-semibold text-olive">{grade || "—"}</span>
             <span className="text-olive-mute">体系版本</span><span className="font-semibold text-olive">三阶九能（V3.9）</span>
-            <span className="text-olive-mute">报告日期</span><span className="font-semibold text-olive">{new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" })}</span>
+            <span className="text-olive-mute">报告日期</span><span className="font-semibold text-olive">{date ?? "—"}</span>
             <span className="text-olive-mute">已完成测评</span><span className="font-semibold leading-snug text-olive">{doneList || "—"}</span>
           </div>
         </div>

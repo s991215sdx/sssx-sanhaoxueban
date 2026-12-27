@@ -31,7 +31,7 @@ import {
   E3V37P_MIRROR_QUESTIONS,
   E3V37P_MIRROR_HINTS,
 } from "@contracts/e3v37Parent";
-import { multi5QuestionsFor } from "@contracts/multi5";
+import { multi5QuestionsForVersion } from "@contracts/multi5";
 import { ANCHOR_RATINGS } from "@contracts/careerAnchor";
 import { HOLLAND_RATINGS } from "@contracts/holland";
 import {
@@ -265,24 +265,31 @@ export function buildAnswerBlocks(raw: RawAnswer[], kinds?: string[]): AnswerBlo
       });
     } else if (r.kind === "multi5" && (Array.isArray(r.answers) || (r.answers && typeof r.answers === "object" && Array.isArray((r.answers as { picks?: unknown }).picks)))) {
       // v176：新作答存 { stage, picks }（学段版题库），旧记录为纯数组（初中版）
-      const raw = r.answers as number[] | { stage?: string; picks: number[] };
+      // v308：{ stage, bankVer, picks }——答题明细按存档版本还原题面（历史「初一/高一」无 bankVer 按 V1 旧卷）
+      const raw = r.answers as number[] | { stage?: string; bankVer?: number; picks: number[] };
       const stage = Array.isArray(raw) ? undefined : raw.stage;
+      const bankVer = Array.isArray(raw) ? undefined : raw.bankVer;
       const a = Array.isArray(raw) ? raw : raw.picks;
-      const QS = multi5QuestionsFor(stage ?? null);
+      const QS = multi5QuestionsForVersion(stage ?? null, bankVer);
       blocks.push({
         key: "multi5",
         title: `多元智能五项（客观题${stage ? ` · ${stage}版` : ""}）· ${a.length} 题（${date}）`,
-        note: "客观作答；红色为答错的题，括号内为正确选项。",
+        note: "客观作答；红色为答错的题；为你选的选项及内容，括号内为正确选项及内容。",
         rows: QS.map((q, i) => {
           const v = a[i];
           const letters = ["A", "B", "C", "D"];
           // v233：下标 4 = 「这题我不会」，不计对不计错、不着红色
           if (v === 4) return { no: q.no, text: q.text, ans: "这题我不会", bad: false };
           const ok = v === q.answer;
+          // v307：答案项展示所选选项内容，答错时括号内附正确选项及内容
+          const opt = (idx: number) => q.options[idx] ?? "";
           return {
             no: q.no,
             text: q.text,
-            ans: v != null ? `${letters[v]}${ok ? "" : `（正确：${letters[q.answer]}）`}` : "未答",
+            ans:
+              v != null
+                ? `${letters[v]} · ${opt(v)}${ok ? "" : `（正确：${letters[q.answer]} · ${opt(q.answer)}）`}`
+                : "未答",
             bad: !ok,
           };
         }),

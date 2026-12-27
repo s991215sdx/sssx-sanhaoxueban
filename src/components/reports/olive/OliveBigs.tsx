@@ -31,7 +31,6 @@ import { ParentReportTab } from "../ReportView";
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const mean = (xs: number[]) => (xs.length ? r1(xs.reduce((s, x) => s + x, 0) / xs.length) : 0);
-const TODAY = () => new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
 const COND_DISPLAY: Record<string, string> = { state: "身心状态", relation: "家庭关系", resource: "学习资源" };
 const FOOT = "EVALUATION REPORT · 学业诊断";
 
@@ -186,7 +185,7 @@ export function OliveE3({ e3, raw, academics, mbti, disc, holland, anchor, multi
         klabel="EVALUATION REPORT · 学业诊断（三阶九能 V3.7）"
         title={<span>学业诊断报告</span>}
         subtitle="乐学（心）· 会学（术）· 善学（脑）—— 三阶九能，看见看不见的学习力"
-        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["学段版本", e3.stageLabel], ["报告日期", date ?? TODAY()]]}
+        info={[["姓　　名", name || "—"], ["年　　级", grade || "—"], ["学段版本", e3.stageLabel], ["报告日期", date ?? "—"]]}
       />
 
       {/* P2 · 三阶九能体检概览 */}
@@ -376,19 +375,21 @@ export function OliveE3({ e3, raw, academics, mbti, disc, holland, anchor, multi
 export type OliveGuidanceProps = {
   data?: ReportAssessmentData;
   profile?: ReportProfileInfo;
+  /** 组成测评中最近一次真实提交日期，由 ReportView 读取。 */
+  date?: string;
   academics?: AcademicsData | null;
   records?: GuidanceRecord[] | null;
   onAssess?: (start: string) => void;
 };
 
-export function OliveGuidance({ profile, ...props }: OliveGuidanceProps) {
+export function OliveGuidance({ profile, date, ...props }: OliveGuidanceProps) {
   return (
     <OBook>
       <OCover
         klabel="EVALUATION REPORT · 升学指导"
         title={<span>升学指导报告</span>}
         subtitle="选科规划 · 专业职业方向 · 升学路径 —— 基于六项测评与学业数据交叉分析"
-        info={[["姓　　名", profile?.name || "—"], ["年　　级", profile?.grade || "—"], ["报告日期", TODAY()]]}
+        info={[["姓　　名", profile?.name || "—"], ["年　　级", profile?.grade || "—"], ["报告日期", date ?? "—"]]}
       />
       <div className="ob-flow">
         <GuidanceTab profile={profile} {...props} />
@@ -412,7 +413,7 @@ export function OliveParent({ student, parents, e3parent, raw, name, grade, date
         klabel="EVALUATION REPORT · 家长认知冲突"
         title={<span>家长认知冲突报告</span>}
         subtitle="家庭支持对照 · 亲子冲突点清单 · 改进方案 —— 孩子自评 × 家长观察"
-        info={[["学生姓名", name || "—"], ["年　　级", grade || "—"], ["报告日期", date ?? TODAY()]]}
+        info={[["学生姓名", name || "—"], ["年　　级", grade || "—"], ["报告日期", date ?? "—"]]}
       />
       <div className="ob-flow">
         <ParentReportTab student={student} parents={parents} e3parent={e3parent} raw={raw} />

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { Download, Link2, Plus, QrCode, RefreshCw, FileText, ClipboardList, GraduationCap } from "lucide-react";
+import { Download, Link2, Plus, QrCode, RefreshCw, FileText, ClipboardList, GraduationCap, Users } from "lucide-react";
 import { trpc } from "@/providers/trpc";
 import { INVITE_CHANNEL_KINDS, INVITE_REPORT_KINDS, INVITE_ASSESS_KINDS } from "@contracts/invite";
 import { assessmentCredits, inviteAssessmentQuote } from "@contracts/orgService";
@@ -282,6 +282,45 @@ function ChannelQr({ code, name }: { code: string; name: string }) {
   );
 }
 
+/** v309：单个二维码的扫码人员明细，展开时才查询，避免渠道列表一次加载全部学员。 */
+function ChannelRegistrations({ channelId }: { channelId: number }) {
+  const { data, isLoading, isError, error } = trpc.invite.channelRegistrations.useQuery({ channelId });
+  const rows = data ?? [];
+  return (
+    <div data-testid={`channel-registrations-${channelId}`} className="mt-3 rounded-xl border border-border bg-cream-card p-3">
+      <h4 className="flex items-center gap-1.5 text-[12.5px] font-bold text-olive"><Users size={14} />扫码人员{data ? `（${rows.length} 人）` : ""}</h4>
+      {isLoading ? (
+        <p className="mt-2 text-[12px] text-olive-mute">正在加载扫码人员…</p>
+      ) : isError ? (
+        <p className="mt-2 text-[12px] text-terra">{error.message}</p>
+      ) : rows.length === 0 ? (
+        <p className="mt-2 text-[12px] text-olive-mute">这张二维码还没有扫码注册记录。</p>
+      ) : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[620px] text-[12px]">
+            <thead><tr className="border-b border-border text-left text-olive-mute">
+              <th className="py-2 pr-3 font-medium">姓名</th><th className="py-2 pr-3 font-medium">手机号</th>
+              <th className="py-2 pr-3 font-medium">年级</th><th className="py-2 pr-3 font-medium">扫码时间</th>
+              <th className="py-2 font-medium">测评情况</th>
+            </tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.id} className="border-b border-border/50 last:border-0">
+                <td className="py-2 pr-3 font-semibold text-olive">{r.name}</td>
+                <td className="mono py-2 pr-3 text-olive-soft">{r.phone}</td>
+                <td className="py-2 pr-3 text-olive-soft">{r.grade}</td>
+                <td className="whitespace-nowrap py-2 pr-3 text-olive-mute">{new Date(r.registeredAt).toLocaleString("zh-CN")}</td>
+                <td className="py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${r.assessments > 0 ? "bg-mint-pale text-brand" : "bg-cream text-olive-mute"}`}>
+                  {r.assessments > 0 ? `已测评 ${r.assessments} 项` : "尚未测评"}
+                </span></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 后台管理 · 注册邀请 tab：按渠道生成/分发注册二维码，看每个渠道带来多少注册。 */
 export default function InviteChannelsTab() {
   const utils = trpc.useUtils();
@@ -290,6 +329,7 @@ export default function InviteChannelsTab() {
   const [kind, setKind] = useState<string>(INVITE_CHANNEL_KINDS[0]);
   const [note, setNote] = useState("");
   const [qrFor, setQrFor] = useState<number | null>(null);
+  const [peopleFor, setPeopleFor] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
   const [reportOn, setReportOn] = useState(false);
   const [reportKinds, setReportKinds] = useState<string[]>([]);
@@ -557,7 +597,19 @@ export default function InviteChannelsTab() {
                         <ClipboardList size={13} />
                         {editAssessFor === c.id ? "收起测评套餐" : "测评套餐"}
                       </button>
+                      <button
+                        onClick={() => setPeopleFor(peopleFor === c.id ? null : c.id)}
+                        className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold ${
+                          peopleFor === c.id
+                            ? "border-transparent bg-brand font-semibold text-white shadow-sm"
+                            : "border-border bg-cream-card text-olive hover:bg-butter-pale"
+                        }`}
+                      >
+                        <Users size={13} />
+                        {peopleFor === c.id ? "收起人员" : "扫码人员"}
+                      </button>
                     </div>
+                    {peopleFor === c.id && <ChannelRegistrations channelId={c.id} />}
                     {/* v82：已有渠道的测评套餐（绑定/解绑 + 勾选测评种类） */}
                     {editAssessFor === c.id && (
                       <div className="mt-2.5">

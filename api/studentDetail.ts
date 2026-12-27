@@ -54,6 +54,8 @@ export type StudentListItem = {
   releasedAssessments: string[];
   /** v82：学员注册渠道绑定的测评套餐种类（"all"=全部；空数组=渠道未绑定套餐或非扫码注册） */
   assessBoundKinds: string[];
+  /** v309：最近一次扫码注册来源；渠道改名后仍保留原注册记录中的码值。 */
+  sourceChannel: { name: string; code: string; registeredAt: Date } | null;
   hasMulti: boolean;
   hasAcademics: boolean;
   /** V60：所属机构品牌名（平台超管看全量时可分辨归属） */
@@ -139,6 +141,12 @@ export async function listStudents(
     const raw = ch.assessmentKinds;
     return Array.isArray(raw) ? raw : [];
   };
+  const sourceChannelOf = (userId: number): StudentListItem["sourceChannel"] => {
+    const reg = regRows.find((r) => r.userId === userId);
+    if (!reg) return null;
+    const ch = chanMap.get(reg.channelId);
+    return { name: ch?.name ?? reg.channelCode, code: reg.channelCode, registeredAt: reg.createdAt };
+  };
   // V56：学员-伴学师多对多分配（容错：表未就绪时退化为空）
   const { listTutorLinksWithAccess } = await import("./tutorAccess");
   const links = await listTutorLinksWithAccess(db);
@@ -196,6 +204,7 @@ export async function listStudents(
         reportPushRequestedAt: p.reportPushRequestedAt ?? null,
         releasedAssessments: Array.isArray(p.releasedAssessments) ? (p.releasedAssessments as string[]) : [],
         assessBoundKinds: channelKindsOf(p.userId),
+        sourceChannel: sourceChannelOf(p.userId),
         hasMulti: multiSet.has(p.userId),
         hasAcademics: p.academics != null,
         orgName: u.orgId != null ? (orgNameMap.get(u.orgId) ?? null) : null,
