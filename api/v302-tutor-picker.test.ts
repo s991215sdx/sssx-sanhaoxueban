@@ -31,6 +31,6 @@ describe("v302 伴学师双列选择框", () => {
   });
 
   it("版本号递增到 v302", () => {
-    expect(readFileSync("api/router.ts", "utf8")).toContain('const BUILD_TAG = "v308-2026-12-19"');
+    expect(readFileSync("api/router.ts", "utf8")).toContain('const BUILD_TAG = "v309-2026-12-27"');
   });
 });

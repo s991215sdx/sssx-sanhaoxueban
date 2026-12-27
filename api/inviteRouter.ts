@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { desc, eq, or, sql } from "drizzle-orm";
+import { desc, eq, inArray, or, sql } from "drizzle-orm";
 import { INVITE_CHANNEL_KINDS, INVITE_ASSESS_KINDS, normalizeInviteCode, normalizeReportKinds, normalizeAssessKinds } from "@contracts/invite";
-import { inviteChannels, inviteRegistrations, organizations, users } from "@db/schema";
+import { assessmentResults, inviteChannels, inviteRegistrations, organizations, studentProfile, users } from "@db/schema";
 import { createInviteRegistration, duplicateInviteEntry, type InviteRegistrationChannel } from "./inviteRegistration";
 import { createRouter, authedQuery, publicQuery, tutorQuery } from "./middleware";
 import { getDb } from "./queries/connection";
@@ -256,6 +256,46 @@ export const inviteRouter = createRouter({
       recent: recent.filter((r) => mine.has(r.channelId)),
     };
   }),
+
+  /** v309：展开单个二维码的全部扫码人员；姓名/年级优先取当前档案，并统计已完成的测评项数。 */
+  channelRegistrations: tutorQuery
+    .input((v: unknown) => v as { channelId: number })
+    .query(async ({ input, ctx }) => {
+      if (!Number.isInteger(input.channelId) || input.channelId <= 0) badRequest("二维码编号不正确");
+      const db = getDb();
+      await assertChannelEditable(db, ctx, input.channelId);
+      const rows = await db.select({
+        id: inviteRegistrations.id,
+        userId: inviteRegistrations.userId,
+        registeredName: inviteRegistrations.studentName,
+        registeredPhone: inviteRegistrations.phone,
+        registeredGrade: inviteRegistrations.grade,
+        registeredAt: inviteRegistrations.createdAt,
+        accountName: users.name,
+        accountPhone: users.phone,
+        currentName: studentProfile.name,
+        currentGrade: studentProfile.grade,
+      }).from(inviteRegistrations)
+        .leftJoin(users, eq(users.id, inviteRegistrations.userId))
+        .leftJoin(studentProfile, eq(studentProfile.userId, inviteRegistrations.userId))
+        .where(eq(inviteRegistrations.channelId, input.channelId))
+        .orderBy(desc(inviteRegistrations.id));
+      const userIds = [...new Set(rows.map((r) => r.userId).filter((id) => id > 0))];
+      const assessmentRows = userIds.length
+        ? await db.select({ userId: assessmentResults.userId, c: sql<number>`count(*)` })
+          .from(assessmentResults).where(inArray(assessmentResults.userId, userIds)).groupBy(assessmentResults.userId)
+        : [];
+      const assessmentMap = new Map(assessmentRows.map((r) => [r.userId, Number(r.c)]));
+      return rows.map((r) => ({
+        id: r.id,
+        userId: r.userId,
+        name: r.currentName || r.accountName || r.registeredName || "未命名学员",
+        phone: r.accountPhone || r.registeredPhone || "—",
+        grade: r.currentGrade || r.registeredGrade || "—",
+        registeredAt: r.registeredAt,
+        assessments: assessmentMap.get(r.userId) ?? 0,
+      }));
+    }),
 
   /** 管理员/伴学师：停用/启用渠道——停用后对应二维码立即失效，不再接受新注册。伴学师只能动自己的码。 */
   setChannelActive: tutorQuery

@@ -240,6 +240,9 @@ export default function StudentsTab({
                 </div>
                 <div className="mono mt-0.5 text-[11px] text-olive-soft">
                   答题 {s.attempts} · 错题 {s.errors} · 计划 {s.plans} · 预习 {s.previewsDone}
+                  <span className="text-olive-mute">
+                    {" "}· 扫码来源：{s.sourceChannel ? `${s.sourceChannel.name}（${s.sourceChannel.code}）` : "未记录"}
+                  </span>
                 </div>
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-2">

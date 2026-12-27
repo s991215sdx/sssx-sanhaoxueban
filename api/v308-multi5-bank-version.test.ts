@@ -187,9 +187,9 @@ describe("v308 年级分流", () => {
     if (!/multi5StageOfGrade\(profile\?\.grade\)[\s\S]{0,200}multi5QuestionsFor\(stage\)/.test(src))
       throw new Error("questions 未用分流 stage 取题");
   });
-  it("BUILD_TAG 为 v308-2026-12-19", () => {
+  it("BUILD_TAG 为 v309-2026-12-27", () => {
     const src = readFileSync("api/router.ts", "utf8");
-    if (!src.includes('const BUILD_TAG = "v308-2026-12-19"')) throw new Error("BUILD_TAG 未升到 v305");
+    if (!src.includes('const BUILD_TAG = "v309-2026-12-27"')) throw new Error("BUILD_TAG 未升到 v305");
   });
 });
 
